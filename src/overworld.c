@@ -2861,18 +2861,16 @@ void FieldCheckIfPlayerPressedLButton(struct FieldInput* input, u16 newKeys)
 		input->pressedLButton = TRUE;
 }
 
+extern void FollowMe_SyncFacingWithPlayer(void);
 bool8 ProcessNewFieldPlayerInput(struct FieldInput* input)
 {
 	UpdateAutomaticFollowerMon();
+	FollowMe_SyncFacingWithPlayer();
 
 	if (IsDexNavHudActive())
 		return FALSE; //Can't force close this
 
-	#ifdef FLAG_FAST_FORWARD
-	u8 lrActions = HandleDeferredLRActions(input);
-	#else
 	u8 lrActions = (input->pressedLButton ? 1 : 0) | ((input->pressedRButton && JOY_NEW(R_BUTTON)) ? 2 : 0);
-	#endif
 
 	#ifdef DEBUG_OVERWORLD_MENU
 	if (DebugMenuComboPressed()
@@ -2883,12 +2881,6 @@ bool8 ProcessNewFieldPlayerInput(struct FieldInput* input)
 		ScriptContext1_SetupScript(SystemScript_DebugMenu);
 		return TRUE;
 	}
-	#endif
-
-	#ifdef FLAG_FAST_FORWARD
-	if (!ScriptContext2_IsEnabled() && !gPaletteFade->active && !InUnionRoom()
-	&& TryToggleFastForward())
-		return TRUE;
 	#endif
 
 	if (input->pressedSelectButton && UseRegisteredKeyItemOnField())

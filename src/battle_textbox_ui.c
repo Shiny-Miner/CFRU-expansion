@@ -376,4 +376,40 @@ asm(
 	"\tbx r0\n"
 );
 
+#define BTB_YESNO_CURSOR_COL  0x18
+#define BTB_YESNO_CURSOR_ROW  9
+#define BTB_YESNO_BLANK_TILE  0x20
+#define BTB_YESNO_CURSOR_POS  (*(vu8*) 0x2023E83) //gBattleCommunication[CURSOR_POSITION]
+typedef void (*BTB_TilemapRectFn)(u8 bg, const void* src, u8 x, u8 y, u8 w, u8 h, u8 palette);
+#define BTB_CopyTilemapRectWithPalette ((BTB_TilemapRectFn) 0x8002229) //CopyToBgTilemapBufferRect_ChangePalette
+
+static void BTB_RefreshYesNoArt(void)
+{
+	BTB_UploadRingAndCursorTiles();
+	for (u8 i = 1; i < 16; ++i)
+	{
+		BTB_SetPal(0, i, gBTBPal0[i]);
+		BTB_SetPal(1, i, gBTBPal1[i]);
+	}
+	BTB_RecolorWindowPal();
+}
+
+void BTB_BattleCreateYesNoCursorAt(unusedArg u8 cursorPosition)
+{
+	u16 src[2] = {1, 2};
+	BTB_RefreshYesNoArt();
+	u8 pos = BTB_YESNO_CURSOR_POS & 1;
+	BTB_CopyTilemapRectWithPalette(0, src, BTB_YESNO_CURSOR_COL, BTB_YESNO_CURSOR_ROW + (2 * pos), 1, 2, 0x11); //0x11 = palette 1
+	CopyBgTilemapBufferToVram(0);
+}
+
+void BTB_BattleDestroyYesNoCursorAt(unusedArg u8 cursorPosition)
+{
+	u16 src[2] = {BTB_YESNO_BLANK_TILE, BTB_YESNO_BLANK_TILE};
+	BTB_RefreshYesNoArt();
+	u8 pos = BTB_YESNO_CURSOR_POS & 1;
+	BTB_CopyTilemapRectWithPalette(0, src, BTB_YESNO_CURSOR_COL, BTB_YESNO_CURSOR_ROW + (2 * pos), 1, 2, 0x11);
+	CopyBgTilemapBufferToVram(0);
+}
+
 #endif //NEW_BATTLE_TEXTBOX

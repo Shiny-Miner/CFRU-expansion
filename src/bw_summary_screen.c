@@ -1275,7 +1275,9 @@ static void PrintMonLevelNickOnWindow2(unusedArg const u8 * str)
 
 static void BlitMoveInfoIcon(u8 windowId, u8 iconId, u16 x, u16 y)
 {
-    BlitBitmapRectToWindow(windowId, gFireRedMenuElements_Gfx + gMoveMenuInfoIcons[iconId].offset * 32, 0, 0, 128, 128, x, y, gMoveMenuInfoIcons[iconId].width, gMoveMenuInfoIcons[iconId].height);
+    //gMoveMenuInfoIcons offsets (Fairy = 0x100, Stellar = 0x104) only exist in the repointed Type_IconsTiles sheet.
+    //gFireRedMenuElements_Gfx is the vanilla sheet followed by its Spanish copy, so Fairy/Stellar drew garbage.
+    BlitMenuInfoIcon(windowId, iconId, x, y);
 }
 
 void PokeSum_CopyNewBgTilemapBeforePageFlip(void)
