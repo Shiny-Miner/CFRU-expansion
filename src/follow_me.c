@@ -58,6 +58,21 @@ static void Task_FollowerHandleEscalatorFinish(u8 taskId);
 static void CalculateFollowerEscalatorTrajectoryUp(struct Task *task);
 static void CalculateFollowerEscalatorTrajectoryDown(struct Task *task);
 static void SetFollowerSprite(u8 spriteIndex);
+static u8 sLastSyncedPlayerDir = 0xFF;
+static bool8 sPlayerWasMoving;
+static bool8 sFacingSyncSuppressed; //Set by the few scripted "face each other" moments, cleared when the player takes control again (d-pad)
+
+static bool8 IsObjectMidHeldMovement(struct EventObject* obj)
+{
+	return obj->heldMovementActive && !obj->heldMovementFinished;
+}
+
+static void SuppressFollowerFacingSync(struct EventObject* player)
+{
+	sFacingSyncSuppressed = TRUE;
+	sPlayerWasMoving = FALSE;
+	sLastSyncedPlayerDir = player->facingDirection;
+}
 static void TurnNPCIntoFollower(u8 localId, u8 followerFlags);
 #ifdef ENABLE_FOLLOWER_POKEMON
 static void Task_HandleFollowerTriggerScript(u8 taskId);
@@ -1031,6 +1046,21 @@ static void Task_DestroyEventObjSpriteMatrixOnAffineAnimCompletion(u8 taskId)
 	}
 }
 #endif
+static void FaceFollowerNorthWhenIdle(u8 followerObjId)
+{
+	if (!gFollowerState.inProgress || followerObjId >= MAP_OBJECTS_COUNT)
+		return;
+
+	struct EventObject* follower = &gEventObjects[followerObjId];
+	if (follower->invisible || !follower->active || IsObjectMidHeldMovement(follower))
+		return;
+
+	if (follower->heldMovementActive)
+		EventObjectClearHeldMovementIfFinished(follower);
+
+	if (follower->facingDirection != DIR_NORTH)
+		EventObjectTurn(follower, DIR_NORTH);
+}
 
 void PlayerGoThroughDoor(u8 taskId)
 {
@@ -1079,6 +1109,7 @@ void PlayerGoThroughDoor(u8 taskId)
 		}
 		break;
 	case 2:
+		FaceFollowerNorthWhenIdle(followerObjId);
 		if (walkrun_is_standing_still())
 		{
 			if (!gFollowerState.inProgress || gEventObjects[followerObjId].invisible) //Don't close door on follower
@@ -1089,6 +1120,7 @@ void PlayerGoThroughDoor(u8 taskId)
 		}
 		break;
 	case 3:
+		FaceFollowerNorthWhenIdle(followerObjId);
 		if (task->data[1] < 0 || gTasks[task->data[1]].isActive != TRUE)
 		{
 			task->data[0] = 4;
@@ -1281,6 +1313,7 @@ static void Task_FollowerOutOfDoor(u8 taskId)
 		case 4:
 			FollowMe_HandleSprite();
 			gFollowerState.comeOutDoorStairs = FALSE;
+			SuppressFollowerFacingSync(player); //The player turned to look at the follower, the follower keeps facing down
 			gPlayerAvatar->preventStep = FALSE; //Player can move again
 			DestroyTask(taskId);
 		break;
@@ -1551,6 +1584,9 @@ void FollowMe_WarpSetEnd(void)
 	struct EventObject* follower = &gEventObjects[GetFollowerMapObjId()];
 
 	gFollowerState.warpEnd = 1;
+	sPlayerWasMoving = FALSE; //The follower is placed facing the player below, so there is nothing left to sync
+	sLastSyncedPlayerDir = player->facingDirection;
+	sFacingSyncSuppressed = FALSE;
 	PlayerLogCoordinates(player);
 
 	//Only step the follower "into the doorway" if that tile can actually be stood on.
@@ -1759,6 +1795,7 @@ void sp0D3_FaceFollowerSprite(void)
 
 		EventObjectTurn(player, playerDirection);
 		EventObjectTurn(follower, followerDirection);
+		SuppressFollowerFacingSync(player); //They now face each other on purpose
 	}
 }
 
@@ -1853,22 +1890,6 @@ bool8 FollowerSavedTileUsable(void)
         && FOLLOWER_SAVED_MAP_NUM == gSaveBlock1->location.mapNum;
 }
 
-//Keeps the follower mon facing the same way as the player.
-//The follower walks to the tile the player just left, so it ends every step facing the direction of its own step, which is
-//whatever the player faced one tile earlier. Once the player has stopped (or turned on the spot) and the follower is idle,
-//turn the follower to the player's current facing. It only syncs when the player moved or changed facing, so the "turn to the
-//player" after talking to the follower isn't undone straight away.
-static u8 sLastSyncedPlayerDir = 0xFF;
-static bool8 sPlayerWasMoving;
-
-//heldMovementActive stays set after a held movement has finished, until something clears it. For the follower that only happens
-//when the player takes the next step, so "heldMovementActive" alone means "idle follower still looks busy" and the sync never ran.
-//An object is only really mid-movement while it is active and not yet finished.
-static bool8 IsObjectMidHeldMovement(struct EventObject* obj)
-{
-	return obj->heldMovementActive && !obj->heldMovementFinished;
-}
-
 void FollowMe_SyncFacingWithPlayer(void)
 {
 	if (!gFollowerState.inProgress || !IsFollowerPokemon() || gFollowerState.objId >= MAP_OBJECTS_COUNT)
@@ -1877,11 +1898,17 @@ void FollowMe_SyncFacingWithPlayer(void)
 	struct EventObject* player = &gEventObjects[gPlayerAvatar->eventObjectId];
 	struct EventObject* follower = &gEventObjects[gFollowerState.objId];
 
+	if (!gPlayerAvatar->preventStep && (gMain.heldKeys & DPAD_ANY))
+		sFacingSyncSuppressed = FALSE; //The player is in control again
+
 	if (gPlayerAvatar->tileTransitionState != T_NOT_MOVING || IsObjectMidHeldMovement(player))
 	{
 		sPlayerWasMoving = TRUE;
 		return;
 	}
+
+	if (sFacingSyncSuppressed)
+		return;
 
 	u8 dir = player->facingDirection;
 	if (dir < DIR_SOUTH || dir > DIR_EAST)
