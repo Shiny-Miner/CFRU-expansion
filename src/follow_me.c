@@ -1928,8 +1928,30 @@ void FollowMe_SyncFacingWithPlayer(void)
 	sPlayerWasMoving = FALSE;
 	sLastSyncedPlayerDir = dir;
 
-	if (follower->facingDirection != dir)
-		EventObjectTurn(follower, dir);
+	//If the player is facing towards the follower, the follower turns to face the player.
+	//Otherwise it just copies the player's facing direction like before.
+	u8 followerDir = dir;
+	switch (dir) {
+		case DIR_SOUTH:
+			if (follower->currentCoords.x == player->currentCoords.x && follower->currentCoords.y > player->currentCoords.y)
+				followerDir = DIR_NORTH;
+			break;
+		case DIR_NORTH:
+			if (follower->currentCoords.x == player->currentCoords.x && follower->currentCoords.y < player->currentCoords.y)
+				followerDir = DIR_SOUTH;
+			break;
+		case DIR_WEST:
+			if (follower->currentCoords.y == player->currentCoords.y && follower->currentCoords.x < player->currentCoords.x)
+				followerDir = DIR_EAST;
+			break;
+		case DIR_EAST:
+			if (follower->currentCoords.y == player->currentCoords.y && follower->currentCoords.x > player->currentCoords.x)
+				followerDir = DIR_WEST;
+			break;
+	}
+
+	if (follower->facingDirection != followerDir)
+		EventObjectTurn(follower, followerDir);
 }
 
 void RemoveFollowerBeforeBattle(void)

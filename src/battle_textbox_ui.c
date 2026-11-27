@@ -81,41 +81,47 @@ static bool8 BTB_IsSafariBattle(void)
 
 static void BTB_DrawSafariCounter(void);
 
+//Fast tile upload: CpuFastSet moves 8 words per burst (several times quicker than the halfword CpuSet used before).
+//Needs 4-byte aligned sources (the data arrays are declared aligned(4)) and tile counts, which are always whole tiles = 8 words each.
+static void BTB_UploadTiles(const void* src, u16 vramTile, u16 tileCount)
+{
+	CpuFastSet(src, (void*) (0x6000000 + vramTile * 32), tileCount * 8);
+}
+
 static void BTB_UploadButtonTiles(void)
 {
 	if (BTB_IsSafariBattle())
-		CpuSet(gBTBSafariTiles, (void*) (0x6000000 + BTB_TILE_BASE * 32), BTB_SAFARI_TILE_COUNT * 16);
+		BTB_UploadTiles(gBTBSafariTiles, BTB_TILE_BASE, BTB_SAFARI_TILE_COUNT);
 	else
-		CpuSet(gBTBTiles, (void*) (0x6000000 + BTB_TILE_BASE * 32), BTB_TILE_COUNT * 16);
+		BTB_UploadTiles(gBTBTiles, BTB_TILE_BASE, BTB_TILE_COUNT);
 }
 
 static void BTB_UploadPanelTiles(void)
 {
-
 	u16 total = BTB_MSG_TILE_COUNT;
 	u16 done = 0;
 	u16 count = (total < BTB_MSG_SEG0_COUNT) ? total : BTB_MSG_SEG0_COUNT;
 
-	CpuSet(gBTBMsgTiles, (void*) (0x6000000 + BTB_MSG_SEG0_BASE * 32), count * 16);
+	BTB_UploadTiles(gBTBMsgTiles, BTB_MSG_SEG0_BASE, count);
 	done += count;
 	if (total > done)
 	{
 		count = ((total - done) < BTB_MSG_SEG1_COUNT) ? (total - done) : BTB_MSG_SEG1_COUNT;
-		CpuSet(&gBTBMsgTiles[done * 16], (void*) (0x6000000 + BTB_MSG_SEG1_BASE * 32), count * 16);
+		BTB_UploadTiles(&gBTBMsgTiles[done * 16], BTB_MSG_SEG1_BASE, count);
 		done += count;
 	}
 	if (total > done)
-		CpuSet(&gBTBMsgTiles[done * 16], (void*) (0x6000000 + BTB_MSG_SEG2_BASE * 32), (total - done) * 16);
+		BTB_UploadTiles(&gBTBMsgTiles[done * 16], BTB_MSG_SEG2_BASE, total - done);
 }
 
 static void BTB_UploadRingAndCursorTiles(void)
 {
 	BTB_UploadPanelTiles();
-	CpuSet(gBTBRingTiles, (void*) (0x6000000 + 0x22 * 32), 9 * 16);
-	CpuSet(&gBTBCursorTiles[0], (void*) (0x6000000 + 1 * 32), 16);
-	CpuSet(&gBTBCursorTiles[16], (void*) (0x6000000 + 2 * 32), 16);
-	CpuSet(&gBTBCursorTiles[32], (void*) (0x6000000 + 0x20 * 32), 16);
-	CpuSet(&gBTBCursorTiles[48], (void*) (0x6000000 + 0x1C * 32), 4 * 16);
+	BTB_UploadTiles(gBTBRingTiles, 0x22, 9);
+	BTB_UploadTiles(&gBTBCursorTiles[0], 1, 1);
+	BTB_UploadTiles(&gBTBCursorTiles[16], 2, 1);
+	BTB_UploadTiles(&gBTBCursorTiles[32], 0x20, 1);
+	BTB_UploadTiles(&gBTBCursorTiles[48], 0x1C, 4);
 }
 
 static void BTB_RecolorWindowPal(void)
@@ -213,6 +219,29 @@ static void BTB_SetPx(u8* data, u8 widthTiles, u8 x, u8 y, u8 colour)
 	else       *p = (*p & 0xF0) | colour;
 }
 
+#define BTB_BIT_GET(arr, bit) ((arr)[(bit) >> 3] & (1 << ((bit) & 7)))
+#define BTB_BIT_SET(arr, bit) ((arr)[(bit) >> 3] |= (1 << ((bit) & 7)))
+
+//Marks one colour-15 pixel as "outside" if it touches the window edge or an already marked pixel. Returns TRUE if it marked it.
+static bool8 BTB_FillPixel(const u8* is15, u8* mask, u8 x, u8 y, u8 w, u8 h)
+{
+	u16 bit = y * w + x;
+	if (BTB_BIT_GET(mask, bit) || !BTB_BIT_GET(is15, bit))
+		return FALSE;
+
+	if (x == 0 || y == 0 || x == w - 1 || y == h - 1
+	|| BTB_BIT_GET(mask, bit - 1) || BTB_BIT_GET(mask, bit + 1)
+	|| BTB_BIT_GET(mask, bit - w) || BTB_BIT_GET(mask, bit + w))
+	{
+		BTB_BIT_SET(mask, bit);
+		return TRUE;
+	}
+	return FALSE;
+}
+
+//Same result as before (every colour-15 pixel connected to the window edge through colour-15 pixels becomes colour 14), but much cheaper:
+//colour-15 pixels are read from the tile data only once, then the fill alternates forward/backward sweeps over bitmaps
+//(so it converges in ~2-3 sweeps instead of many forward-only passes) and stops as soon as a sweep changes nothing.
 static void BTB_PaintStripPlate(u8 windowId)
 {
 	struct Window* win = &BTB_GWINDOWS[windowId];
@@ -221,49 +250,40 @@ static void BTB_PaintStripPlate(u8 windowId)
 		return;
 
 	u8 w = wt * 8, h = ht * 8;
+	u8 is15[128];
 	u8 mask[128];
 	for (u8 i = 0; i < 128; ++i)
-		mask[i] = 0;
-
-	bool8 changed = TRUE;
-	while (changed)
 	{
-		changed = FALSE;
-		for (u8 y = 0; y < h; ++y)
-		{
-			for (u8 x = 0; x < w; ++x)
-			{
-				u16 bit = y * w + x;
-				if (mask[bit >> 3] & (1 << (bit & 7)))
-					continue;
-				if (BTB_GetPx(win->tileData, wt, x, y) != 15)
-					continue;
-
-				bool8 touches = (x == 0 || y == 0 || x == w - 1 || y == h - 1);
-				if (!touches)
-				{
-					u16 n;
-					n = bit - 1;  if (mask[n >> 3] & (1 << (n & 7))) touches = TRUE;
-					n = bit + 1;  if (mask[n >> 3] & (1 << (n & 7))) touches = TRUE;
-					n = bit - w;  if (mask[n >> 3] & (1 << (n & 7))) touches = TRUE;
-					n = bit + w;  if (mask[n >> 3] & (1 << (n & 7))) touches = TRUE;
-				}
-				if (touches)
-				{
-					mask[bit >> 3] |= (1 << (bit & 7));
-					changed = TRUE;
-				}
-			}
-		}
+		is15[i] = 0;
+		mask[i] = 0;
 	}
 
 	for (u8 y = 0; y < h; ++y)
 		for (u8 x = 0; x < w; ++x)
-		{
-			u16 bit = y * w + x;
-			if (mask[bit >> 3] & (1 << (bit & 7)))
+			if (BTB_GetPx(win->tileData, wt, x, y) == 15)
+				BTB_BIT_SET(is15, y * w + x);
+
+	for (;;)
+	{
+		bool8 changed = FALSE;
+		for (u8 y = 0; y < h; ++y)
+			for (u8 x = 0; x < w; ++x)
+				changed |= BTB_FillPixel(is15, mask, x, y, w, h);
+		if (!changed)
+			break;
+
+		changed = FALSE;
+		for (s8 y = h - 1; y >= 0; --y)
+			for (s8 x = w - 1; x >= 0; --x)
+				changed |= BTB_FillPixel(is15, mask, x, y, w, h);
+		if (!changed)
+			break;
+	}
+
+	for (u8 y = 0; y < h; ++y)
+		for (u8 x = 0; x < w; ++x)
+			if (BTB_BIT_GET(mask, y * w + x))
 				BTB_SetPx(win->tileData, wt, x, y, 14);
-		}
 }
 
 void BTB_BlitMoveInfoIcon(u8 windowId, u8 iconId, u16 x, u16 y)
