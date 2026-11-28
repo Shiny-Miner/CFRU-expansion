@@ -1238,10 +1238,15 @@ void RunTurnActionsFunctions(void)
 				}
 			}
 			if (gNewBS->megaData.megaEvoInProgress)
+			{
 				++gNewBS->megaData.state;
+				return;
+			}
+			if (gCurrentActionFuncId != ACTION_USE_MOVE && gCurrentActionFuncId != ACTION_RUN_BATTLESCRIPT)
+				gNewBS->megaData.state = 0; //Same reset the Mega_End case does
 			else
 				gNewBS->megaData.state = Mega_End;
-			return;
+			break;
 
 		case Mega_CalcTurnOrder:
 			for (i = 0; i < gBattlersCount - 1; ++i)
@@ -1339,13 +1344,17 @@ void RunTurnActionsFunctions(void)
 				}
 			}
 			if (gNewBS->teraData.teraInProgress)
+			{
 				++gNewBS->teraData.state;
-			else
-			{	
-				gNewBS->teraData.state = Tera_End;
-				gNewBS->teraData.teraInProgress = FALSE;
+				return;
 			}
-			return;
+
+			//Nothing to Terastallize, so carry on with the action in this same frame (see the Mega Evolution check above).
+			//Returning here made the Tera_Check/Tera_End states alternate every frame, so the action
+			//(battle scripts, yes/no boxes, level-up screen) only ran every other frame and button presses were missed.
+			gNewBS->teraData.state = 0;
+			gNewBS->teraData.teraInProgress = FALSE;
+			break;
 
 		// Adjust turn order after Terastallization
 		case Tera_CalcTurnOrder:
