@@ -32,3 +32,6 @@ Cover Art.png
 
 # pycache files
 *.pyc
+
+*.gba
+*.sav
