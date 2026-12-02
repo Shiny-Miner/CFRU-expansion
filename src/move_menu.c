@@ -18,6 +18,7 @@
 #include "../include/new/item.h"
 #include "../include/new/frontier.h"
 #include "../include/new/mega.h"
+#include "../include/new/debug_battle_menu.h"
 #include "../include/new/move_menu.h"
 #include "../include/new/move_menu_battle_scripts.h"
 #include "../include/new/move_tables.h"
@@ -2101,6 +2102,13 @@ void HandleInputChooseAction(void)
 			ActionSelectionCreateCursorAt(gActionSelectionCursor[gActiveBattler], 0);
 		}
 	}
+	#ifdef DEBUG_BATTLE_MENU
+	else if (gMain.newKeys & SELECT_BUTTON)
+	{
+		if (!(gBattleTypeFlags & BATTLE_TYPE_LINK))
+			DebugBattleMenu_Open();
+	}
+	#endif
 	else if (gMain.newKeys & B_BUTTON)
 	{
 		if ((IS_DOUBLE_BATTLE)

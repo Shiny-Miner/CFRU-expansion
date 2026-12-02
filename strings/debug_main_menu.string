@@ -1,0 +1,449 @@
+#org @gDebugMenuText_Utilities
+Utilities
+
+#org @gDebugMenuText_PCBag
+PC/Bag
+
+#org @gDebugMenuText_Party
+Party
+
+#org @gDebugMenuText_Give
+Give X
+
+#org @gDebugMenuText_Player
+Player
+
+#org @gDebugMenuText_Battle
+Battle
+
+#org @gDebugMenuText_FlagsVars
+Flags & Vars
+
+#org @gDebugMenuText_Sound
+Sound
+
+#org @gDebugMenuText_Legacy
+Old debug menu
+
+#org @gDebugMenuText_FlySpots
+Unlock fly spots
+
+#org @gDebugMenuText_Warp
+Warp to map
+
+#org @gDebugMenuText_Weather
+Set weather
+
+#org @gDebugMenuText_HealParty
+Heal party
+
+#org @gDebugMenuText_CheatStart
+Cheat start
+
+#org @gDebugMenuText_SetFlag
+Set flag XYZ
+
+#org @gDebugMenuText_SetVar
+Set var XYZ
+
+#org @gDebugMenuText_DexAll
+Pokedex: all
+
+#org @gDebugMenuText_TogglePokedex
+Pokedex
+
+#org @gDebugMenuText_ToggleNatDex
+National Dex
+
+#org @gDebugMenuText_ToggleRunShoes
+Run shoes
+
+#org @gDebugMenuText_ToggleBadges
+All badges
+
+#org @gDebugMenuText_ToggleGameClear
+Game clear
+
+#org @gDebugMenuText_ToggleNoEncounters
+No encounters
+
+#org @gDebugMenuText_ToggleNoCatching
+No catching
+
+#org @gDebugMenuText_ToggleNoBag
+No bag
+
+#org @gDebugMenuText_FillItems
+Fill Items
+
+#org @gDebugMenuText_FillBalls
+Fill Pok\e Balls
+
+#org @gDebugMenuText_FillTMs
+Fill TMs/HMs
+
+#org @gDebugMenuText_FillBerries
+Fill Berries
+
+#org @gDebugMenuText_FillKeyItems
+Fill Key Items
+
+#org @gDebugMenuText_ClearBag
+Clear bag
+
+#org @gDebugMenuText_ClearBoxes
+Clear PC boxes
+
+#org @gDebugMenuText_Level100Team
+Level 100 team
+
+#org @gDebugMenuText_ShinyTeam
+Shiny team
+
+#org @gDebugMenuText_MaxFriendship
+Max friendship
+
+#org @gDebugMenuText_GivePokerus
+Give Pokerus
+
+#org @gDebugMenuText_ClearPokerus
+Clear Pokerus
+
+#org @gDebugMenuText_FaintParty
+Faint party
+
+#org @gDebugMenuText_ClearParty
+Clear party
+
+#org @gDebugMenuText_GiveItem
+Give item
+
+#org @gDebugMenuText_GivePokemon
+Give Pok\emon
+
+#org @gDebugMenuText_MaxMoney
+Max money
+
+#org @gDebugMenuText_MaxCoins
+Max coins
+
+#org @gDebugMenuText_ToggleGender
+Toggle gender
+
+#org @gDebugMenuText_NewTrainerId
+New trainer ID
+
+#org @gDebugMenuText_WildBattle
+Wild battle
+
+#org @gDebugMenuText_SoundEffects
+Sound effects
+
+#org @gDebugMenuText_Music
+Music
+
+#org @gDebugMenuText_Arrow
+[ALIGN][78][ARROW_RIGHT]
+
+#org @gDebugMenuText_On
+: ON
+
+#org @gDebugMenuText_Off
+: OFF
+
+#org @gDebugMenuText_InFlag
+FLAG
+
+#org @gDebugMenuText_InVar
+VAR
+
+#org @gDebugMenuText_InValue
+VALUE
+
+#org @gDebugMenuText_InItem
+ITEM
+
+#org @gDebugMenuText_InQuantity
+QUANTITY
+
+#org @gDebugMenuText_InSpecies
+SPECIES
+
+#org @gDebugMenuText_InLevel
+LEVEL
+
+#org @gDebugMenuText_InShiny
+SHINY
+
+#org @gDebugMenuText_InMapGroup
+MAP GROUP
+
+#org @gDebugMenuText_InMapNum
+MAP NUM
+
+#org @gDebugMenuText_InWarpId
+WARP ID
+
+#org @gDebugMenuText_InWeather
+WEATHER
+
+#org @gDebugMenuText_InSfx
+SFX ID
+
+#org @gDebugMenuText_InMusic
+MUSIC ID
+
+#org @gDebugMenuText_True
+TRUE
+
+#org @gDebugMenuText_False
+FALSE
+
+#org @gDebugMenuText_Hex
+HEX
+
+#org @gDebugMenuText_InvalidMap
+INVALID MAP
+
+#org @gDebugMenuText_WarpCount
+WARPS
+
+#org @gDebugMenuText_HelpNormal
+[A_BUTTON]OK  [B_BUTTON]Back
+
+#org @gDebugMenuText_HelpToggle
+[A_BUTTON]Toggle [B_BUTTON]Back
+
+#org @gDebugMenuText_HelpSound
+[A_BUTTON]Play [START_BUTTON]Stop
+
+#org @gDebugMenuText_Digit0
+[DPAD_LEFT]+1[DPAD_RIGHT]
+
+#org @gDebugMenuText_Digit1
+[DPAD_LEFT]+10[DPAD_RIGHT]
+
+#org @gDebugMenuText_Digit2
+[DPAD_LEFT]+100[DPAD_RIGHT]
+
+#org @gDebugMenuText_Digit3
+[DPAD_LEFT]+1000[DPAD_RIGHT]
+
+#org @gDebugMenuText_Digit4
+[DPAD_LEFT]+10000[DPAD_RIGHT]
+
+#org @gDebugMenuText_EditPokemon
+Edit Pokemon
+
+#org @gDebugMenuText_HatchEggs
+Hatch eggs
+
+#org @gDebugMenuText_FlyToMap
+Fly to map
+
+#org @gDebugMenuText_TrainerBattle
+Trainer battle
+
+#org @gDebugMenuText_Empty
+EMPTY
+
+#org @gDebugMenuText_InSlot
+PARTY SLOT
+
+#org @gDebugMenuText_InField
+FIELD
+
+#org @gDebugMenuText_InTrainer
+TRAINER ID
+
+#org @gDebugMenuText_EfLevel
+Level
+
+#org @gDebugMenuText_EfHP
+HP
+
+#org @gDebugMenuText_EfItem
+Held item
+
+#org @gDebugMenuText_EfMove1
+Move 1
+
+#org @gDebugMenuText_EfMove2
+Move 2
+
+#org @gDebugMenuText_EfMove3
+Move 3
+
+#org @gDebugMenuText_EfMove4
+Move 4
+
+#org @gDebugMenuText_EfPP1
+PP 1
+
+#org @gDebugMenuText_EfPP2
+PP 2
+
+#org @gDebugMenuText_EfPP3
+PP 3
+
+#org @gDebugMenuText_EfPP4
+PP 4
+
+#org @gDebugMenuText_EfEvHP
+EV HP
+
+#org @gDebugMenuText_EfEvAtk
+EV Attack
+
+#org @gDebugMenuText_EfEvDef
+EV Defense
+
+#org @gDebugMenuText_EfEvSpd
+EV Speed
+
+#org @gDebugMenuText_EfEvSpA
+EV Sp. Atk
+
+#org @gDebugMenuText_EfEvSpD
+EV Sp. Def
+
+#org @gDebugMenuText_EfIvHP
+IV HP
+
+#org @gDebugMenuText_EfIvAtk
+IV Attack
+
+#org @gDebugMenuText_EfIvDef
+IV Defense
+
+#org @gDebugMenuText_EfIvSpd
+IV Speed
+
+#org @gDebugMenuText_EfIvSpA
+IV Sp. Atk
+
+#org @gDebugMenuText_EfIvSpD
+IV Sp. Def
+
+#org @gDebugMenuText_EfNature
+Nature
+
+#org @gDebugMenuText_EfAbility
+Ability
+
+#org @gDebugMenuText_EfShiny
+Shiny
+
+#org @gDebugMenuText_EfStatus
+Status
+
+#org @gDebugMenuText_EfFriend
+Friendship
+
+#org @gDebugMenuText_EfPokerus
+Pokerus
+
+#org @gDebugMenuText_StNone
+None
+
+#org @gDebugMenuText_StSleep
+Sleep
+
+#org @gDebugMenuText_StPoison
+Poison
+
+#org @gDebugMenuText_StBurn
+Burn
+
+#org @gDebugMenuText_StFreeze
+Freeze
+
+#org @gDebugMenuText_StPara
+Paralysis
+
+#org @gDebugMenuText_StToxic
+Toxic
+
+#org @gDebugMenuText_AbSlot1
+Ability 1
+
+#org @gDebugMenuText_AbSlot2
+Ability 2
+
+#org @gDebugMenuText_AbHidden
+Hidden
+
+#org @gDebugMenuText_NatHardy
+Hardy
+
+#org @gDebugMenuText_NatLonely
+Lonely
+
+#org @gDebugMenuText_NatBrave
+Brave
+
+#org @gDebugMenuText_NatAdamant
+Adamant
+
+#org @gDebugMenuText_NatNaughty
+Naughty
+
+#org @gDebugMenuText_NatBold
+Bold
+
+#org @gDebugMenuText_NatDocile
+Docile
+
+#org @gDebugMenuText_NatRelaxed
+Relaxed
+
+#org @gDebugMenuText_NatImpish
+Impish
+
+#org @gDebugMenuText_NatLax
+Lax
+
+#org @gDebugMenuText_NatTimid
+Timid
+
+#org @gDebugMenuText_NatHasty
+Hasty
+
+#org @gDebugMenuText_NatSerious
+Serious
+
+#org @gDebugMenuText_NatJolly
+Jolly
+
+#org @gDebugMenuText_NatNaive
+Naive
+
+#org @gDebugMenuText_NatModest
+Modest
+
+#org @gDebugMenuText_NatMild
+Mild
+
+#org @gDebugMenuText_NatQuiet
+Quiet
+
+#org @gDebugMenuText_NatBashful
+Bashful
+
+#org @gDebugMenuText_NatRash
+Rash
+
+#org @gDebugMenuText_NatCalm
+Calm
+
+#org @gDebugMenuText_NatGentle
+Gentle
+
+#org @gDebugMenuText_NatSassy
+Sassy
+
+#org @gDebugMenuText_NatCareful
+Careful
+
+#org @gDebugMenuText_NatQuirky
+Quirky

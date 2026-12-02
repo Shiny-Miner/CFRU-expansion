@@ -16,6 +16,7 @@
 #include "../include/constants/region_map_sections.h"
 #include "../include/constants/songs.h"
 
+#include "../include/new/debug_main_menu.h"
 #include "../include/new/dexnav.h"
 #include "../include/new/item.h"
 #include "../include/new/overworld.h"
@@ -352,7 +353,11 @@ bool8 StartRButtonFunc(void)
 		#ifdef DEBUG_OVERWORLD_MENU
 		case OPTIONS_R_BUTTON_MODE_DEBUG:
 			ScriptContext2_Enable();
+			#ifdef DEBUG_EXPANSION_MENU
+			DebugMainMenu_Open();
+			#else
 			ScriptContext1_SetupScript(SystemScript_DebugMenu);
+			#endif
 			return TRUE;
 		#endif
 	}

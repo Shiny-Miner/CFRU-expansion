@@ -248,7 +248,7 @@ EventScript_Pallet_AideGuy:
         setvar 0x8009 16
         setvar 0x800A 16
         setvar 0x800B 16
-        givepokemon SPECIES_GARDEVOIR 3 ITEM_LEFTOVERS 0 1 10
+        givepokemon SPECIES_GARDEVOIR 3 ITEM_LEFTOVERS 0 1 1
         setvar 0x8000 MOVE_WEATHERBALL
         setvar 0x8001 MOVE_THUNDERSHOCK
         setvar 0x8002 MOVE_THUNDERWAVE

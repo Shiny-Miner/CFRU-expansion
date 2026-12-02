@@ -7,6 +7,8 @@
 
 /*===== Debugging Options =====*/
 #define DEBUG_OVERWORLD_MENU //Press R + START in the overworld to open the debug menu
+#define DEBUG_EXPANSION_MENU //Opens the windowed (pokeemerald-expansion style) debug menu instead of the script menu. Needs DEBUG_OVERWORLD_MENU. The old menu stays reachable from it.
+#define DEBUG_BATTLE_MENU //Press SELECT on the battle action menu to open the in-battle debug menu (edit stats, status, field, AI views...)
 //#define DEBUG_QUICK_BATTLES //Battles will end after choosing the first attack
 //#define DEBUG_MEGA //Mega Evolution can always be used
 //#define DEBUG_HMS //HMs can always be used from the party screen, Surf, Waterfall, and Rock Climb can always be used

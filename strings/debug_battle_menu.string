@@ -1,0 +1,552 @@
+#org @gBDText_Moves
+Moves
+
+#org @gBDText_Ability
+Ability
+
+#org @gBDText_HeldItem
+Held Item
+
+#org @gBDText_PP
+PP
+
+#org @gBDText_Types
+Types
+
+#org @gBDText_Stats
+Stats
+
+#org @gBDText_Stages
+Stat Stages
+
+#org @gBDText_Status1
+Status1
+
+#org @gBDText_Status2
+Status2
+
+#org @gBDText_Status3
+Status3
+
+#org @gBDText_Hazards
+Hazards
+
+#org @gBDText_Sides
+Side Status
+
+#org @gBDText_Field
+Field
+
+#org @gBDText_AiFlags
+AI Flags
+
+#org @gBDText_AiMoves
+AI Moves
+
+#org @gBDText_AiParty
+AI Party
+
+#org @gBDText_Various
+Various
+
+#org @gBDText_Actions
+Actions
+
+#org @gBDText_Move1
+Move 1
+
+#org @gBDText_Move2
+Move 2
+
+#org @gBDText_Move3
+Move 3
+
+#org @gBDText_Move4
+Move 4
+
+#org @gBDText_PP1
+PP 1
+
+#org @gBDText_PP2
+PP 2
+
+#org @gBDText_PP3
+PP 3
+
+#org @gBDText_PP4
+PP 4
+
+#org @gBDText_Item
+Item
+
+#org @gBDText_HoldEffect
+Hold Effect
+
+#org @gBDText_HoldParam
+Effect Param
+
+#org @gBDText_Type1
+Type 1
+
+#org @gBDText_Type2
+Type 2
+
+#org @gBDText_Type3
+Type 3
+
+#org @gBDText_HPCur
+HP Current
+
+#org @gBDText_HPMax
+HP Max
+
+#org @gBDText_Attack
+Attack
+
+#org @gBDText_Defense
+Defense
+
+#org @gBDText_Speed
+Speed
+
+#org @gBDText_SpAtk
+Sp. Atk
+
+#org @gBDText_SpDef
+Sp. Def
+
+#org @gBDText_Level
+Level
+
+#org @gBDText_Friendship
+Friendship
+
+#org @gBDText_Accuracy
+Accuracy
+
+#org @gBDText_Evasion
+Evasion
+
+#org @gBDText_AllStages
+All stages
+
+#org @gBDText_Sleep
+Sleep
+
+#org @gBDText_Poison
+Poison
+
+#org @gBDText_Burn
+Burn
+
+#org @gBDText_Freeze
+Freeze
+
+#org @gBDText_Paralysis
+Paralysis
+
+#org @gBDText_Toxic
+Toxic
+
+#org @gBDText_ToxicCounter
+Toxic Counter
+
+#org @gBDText_Confusion
+Confusion
+
+#org @gBDText_Flinched
+Flinched
+
+#org @gBDText_Uproar
+Uproar
+
+#org @gBDText_Bide
+Bide
+
+#org @gBDText_LockConfuse
+Lock Confuse
+
+#org @gBDText_MultiTurns
+Multi Turns
+
+#org @gBDText_Wrapped
+Wrapped
+
+#org @gBDText_Infatuation
+Infatuation
+
+#org @gBDText_FocusEnergy
+Focus Energy
+
+#org @gBDText_Transformed
+Transformed
+
+#org @gBDText_Recharge
+Recharge
+
+#org @gBDText_Rage
+Rage
+
+#org @gBDText_Substitute
+Substitute
+
+#org @gBDText_DestinyBond
+Destiny Bond
+
+#org @gBDText_NoEscape
+No Escape
+
+#org @gBDText_Nightmare
+Nightmare
+
+#org @gBDText_Cursed
+Cursed
+
+#org @gBDText_Foresight
+Foresight
+
+#org @gBDText_DefCurl
+Def Curl
+
+#org @gBDText_Torment
+Torment
+
+#org @gBDText_LeechBattler
+Leech Battler
+
+#org @gBDText_LeechSeed
+Leech Seed
+
+#org @gBDText_LockOn
+Lock On
+
+#org @gBDText_PerishSong
+Perish Song
+
+#org @gBDText_OnAir
+On Air
+
+#org @gBDText_Underground
+Underground
+
+#org @gBDText_Minimized
+Minimized
+
+#org @gBDText_ChargedUp
+Charged Up
+
+#org @gBDText_Rooted
+Rooted
+
+#org @gBDText_Yawn
+Yawn
+
+#org @gBDText_Imprisoned
+Imprisoned
+
+#org @gBDText_Grudge
+Grudge
+
+#org @gBDText_NoCrit
+No Crit
+
+#org @gBDText_GlaiveRush
+Glaive Rush
+
+#org @gBDText_Underwater
+Underwater
+
+#org @gBDText_Trace
+Trace
+
+#org @gBDText_Levitating
+Levitating
+
+#org @gBDText_SmackedDown
+Smacked Down
+
+#org @gBDText_AquaRing
+Aqua Ring
+
+#org @gBDText_PowerTrick
+Power Trick
+
+#org @gBDText_AbilityOff
+Ability Off
+
+#org @gBDText_Telekinesis
+Telekinesis
+
+#org @gBDText_MiracleEye
+Miracle Eye
+
+#org @gBDText_Illusion
+Illusion
+
+#org @gBDText_Spikes
+Spikes
+
+#org @gBDText_ToxicSpikes
+Toxic Spikes
+
+#org @gBDText_StealthRock
+Stealth Rock
+
+#org @gBDText_StickyWeb
+Sticky Web
+
+#org @gBDText_Steelsurge
+Steelsurge
+
+#org @gBDText_Reflect
+Reflect
+
+#org @gBDText_LightScreen
+Light Screen
+
+#org @gBDText_Mist
+Mist
+
+#org @gBDText_Safeguard
+Safeguard
+
+#org @gBDText_Tailwind
+Tailwind
+
+#org @gBDText_AuroraVeil
+Aurora Veil
+
+#org @gBDText_LuckyChant
+Lucky Chant
+
+#org @gBDText_Rainbow
+Rainbow
+
+#org @gBDText_SeaOfFire
+Sea of Fire
+
+#org @gBDText_Swamp
+Swamp
+
+#org @gBDText_Weather
+Weather
+
+#org @gBDText_WeatherTurns
+Weather Turns
+
+#org @gBDText_Terrain
+Terrain
+
+#org @gBDText_TerrainTurns
+Terrain Turns
+
+#org @gBDText_Gravity
+Gravity
+
+#org @gBDText_TrickRoom
+Trick Room
+
+#org @gBDText_MagicRoom
+Magic Room
+
+#org @gBDText_WonderRoom
+Wonder Room
+
+#org @gBDText_MudSport
+Mud Sport
+
+#org @gBDText_WaterSport
+Water Sport
+
+#org @gBDText_FairyLock
+Fairy Lock
+
+#org @gBDText_IonDeluge
+Ion Deluge
+
+#org @gBDText_ShowHP
+Show HP
+
+#org @gBDText_SubHP
+Substitute HP
+
+#org @gBDText_InLove
+In Love
+
+#org @gBDText_HealBattler
+Heal battler
+
+#org @gBDText_HealAll
+Heal all
+
+#org @gBDText_FaintBattler
+Faint battler
+
+#org @gBDText_CureStatus
+Cure status
+
+#org @gBDText_MaxStages
+Max stages
+
+#org @gBDText_ResetStages
+Reset stages
+
+#org @gBDText_InstantWin
+Instant win
+
+#org @gBDText_InstantLose
+Instant lose
+
+#org @gBDText_RunAway
+Run away
+
+#org @gBDText_WxNone
+None
+
+#org @gBDText_WxRain
+Rain
+
+#org @gBDText_WxSand
+Sandstorm
+
+#org @gBDText_WxSun
+Sun
+
+#org @gBDText_WxHail
+Hail
+
+#org @gBDText_WxFog
+Fog
+
+#org @gBDText_TrNone
+None
+
+#org @gBDText_TrGrassy
+Grassy
+
+#org @gBDText_TrMisty
+Misty
+
+#org @gBDText_TrElectric
+Electric
+
+#org @gBDText_TrPsychic
+Psychic
+
+#org @gBDText_AiCheckBad
+Check Bad Move
+
+#org @gBDText_AiSemiSmart
+Semi Smart
+
+#org @gBDText_AiCheckGood
+Check Good Move
+
+#org @gBDText_AiSetupFirst
+Setup First Turn
+
+#org @gBDText_AiRisky
+Risky
+
+#org @gBDText_AiStrongest
+Prefer Strongest
+
+#org @gBDText_AiBatonPass
+Prefer Baton Pass
+
+#org @gBDText_AiDouble
+Double Battle
+
+#org @gBDText_AiHPAware
+HP Aware
+
+#org @gBDText_AiUnknown
+Unknown (9)
+
+#org @gBDText_AiRoaming
+Roaming
+
+#org @gBDText_AiSafari
+Safari
+
+#org @gBDText_AiFirstBattle
+First Battle
+
+#org @gBDText_On
+: ON
+
+#org @gBDText_Off
+: OFF
+
+#org @gBDText_BattlerSep
+ - 
+
+#org @gBDText_HelpMain
+L/R:Switch SEL:Exit
+
+#org @gBDText_Foe1
+Foe 1
+
+#org @gBDText_Foe2
+Foe 2
+
+#org @gBDText_Target
+Target
+
+#org @gBDText_Dmg
+Dmg
+
+#org @gBDText_Ko
+KO
+
+#org @gBDText_Pred
+Pred
+
+#org @gBDText_Best
+Best
+
+#org @gBDText_Gimmicks
+Gimmicks
+
+#org @gBDText_MegaDone
+Mega done
+
+#org @gBDText_UltraDone
+Ultra done
+
+#org @gBDText_ZMoveUsed
+Z-Move used
+
+#org @gBDText_DynamaxUsed
+Dynamax used
+
+#org @gBDText_DynamaxTimer
+Dynamax Timer
+
+#org @gBDText_Shiny
+Shiny
+
+#org @gBDText_ArrowRight
+[ARROW_RIGHT]
+
+#org @gBDText_Fnt
+FNT
+
+#org @gBDText_NoMon
+-
+
+#org @gBDText_Slash
+/
+
+#org @gBDText_LvPrefix
+Lv
+
+#org @gBDText_NoMoves
+No moves
+
+#org @gBDText_NotInBattle
+Not in battle
+
+#org @gBDText_AllMonsHealed
+Done
+

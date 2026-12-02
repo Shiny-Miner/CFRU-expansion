@@ -47,6 +47,7 @@
 #include "../include/constants/trainers.h"
 #include "../include/constants/trainer_classes.h"
 
+#include "../include/new/debug_main_menu.h"
 #include "../include/new/dexnav.h"
 #include "../include/new/dynamic_ow_pals.h"
 #include "../include/new/item.h"
@@ -2878,7 +2879,11 @@ bool8 ProcessNewFieldPlayerInput(struct FieldInput* input)
 	{
 		DismissMapNamePopup();
 		ScriptContext2_Enable();
+		#ifdef DEBUG_EXPANSION_MENU
+		DebugMainMenu_Open();
+		#else
 		ScriptContext1_SetupScript(SystemScript_DebugMenu);
+		#endif
 		return TRUE;
 	}
 	#endif
