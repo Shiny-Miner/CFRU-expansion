@@ -300,8 +300,21 @@ def enabled():
     return re.search(r"^[ \t]*#[ \t]*define[ \t]+" + CONFIG_FLAG + r"\b", text, re.M) is not None
 
 
+def up_to_date():
+    """True if the generated header is newer than everything it is made from (the pictures and this script).
+
+    Decoding the pictures in pure Python is slow, so this saves time on every build where nothing changed."""
+    if not OUT.is_file():
+        return False
+    outputTime = OUT.stat().st_mtime
+    inputs = [Path(__file__).resolve()] + list(GFX.glob("*.png"))
+    return all(path.stat().st_mtime < outputTime for path in inputs)
+
+
 def build():
     if not enabled():
+        return
+    if up_to_date():
         return
     try:
         text = generate()

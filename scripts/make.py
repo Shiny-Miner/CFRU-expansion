@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import os
+import re
 import shutil
 import sys
 
@@ -31,22 +32,32 @@ def MakeOffset0x100Aligned(offset: int) -> int:
 
 def FindOffsetToPut(rom, neededBytes: int, startOffset: int) -> int:
     offset = startOffset
-    rom.seek(0, 2)
-    maxPosition = rom.tell()
-    numFoundBytes = 0
+    if neededBytes <= 0:
+        return offset
 
-    while numFoundBytes < neededBytes:
-        if offset + numFoundBytes >= maxPosition:
+    # Read the rom once and jump from one non-0xFF byte to the next
+    # (this used to seek and read the rom one byte at a time)
+    rom.seek(0)
+    data = rom.read()
+    maxPosition = len(data)
+    notFree = re.compile(b'[^\xFF]')
+
+    while True:
+        if offset >= maxPosition:
             print("End of file reached. Not enough free space.")
             return 0
 
-        numFoundBytes += 1
-        rom.seek(offset + numFoundBytes)
-        if rom.read(1) != b'\xFF':
-            offset = MakeOffset0x100Aligned(offset + numFoundBytes)
-            numFoundBytes = 0
+        match = notFree.search(data, offset + 1)
+        if match is None:  # Everything up to the end of the file is free, but there isn't enough of it
+            if maxPosition - (offset + 1) >= neededBytes:
+                return offset
+            print("End of file reached. Not enough free space.")
+            return 0
 
-    return offset
+        if match.start() - (offset + 1) >= neededBytes:
+            return offset
+
+        offset = MakeOffset0x100Aligned(match.start())
 
 
 def ChangeFileLine(filePath: str, lineToChange: int, replacement: str):
@@ -92,8 +103,8 @@ def InsertCode():
 
 def ClearFromTo(rom, from_: int, to_: int):
     rom.seek(from_)
-    for i in range(0, to_ - from_):
-        rom.write(b'\xFF')
+    if to_ > from_:
+        rom.write(b'\xFF' * (to_ - from_))
 
 ##############
 # Functions end here.

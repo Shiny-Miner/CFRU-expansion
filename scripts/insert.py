@@ -6,11 +6,14 @@ import shutil
 import sys
 from datetime import datetime
 import _io
-
+# NOTE: make.py rewrites lines 10 and 12 of this file by line number. Don't add or remove lines above them.
 OFFSET_TO_PUT = 0x1000000
 MON_OW_OFFSET = 0x900000  # ROM file offset for follower-mon overworld graphics
 SOURCE_ROM = "BPRE0.gba"
 ROM_NAME = "test.gba"
+
+import re
+from array import array
 
 if sys.platform.startswith('win'):
     PathVar = os.environ.get('Path')
@@ -165,39 +168,37 @@ IGNORED_OFFSETS = {0x3986C0: True, 0x3986EC: True, 0xDABDF0: True}
 
 
 def RealRepoint(sourceRom: _io.BufferedReader, targetRom: _io.BufferedReader, offsetTuples: [(int, int, str)], endInsertOffset):
-    pointerList = []
     pointerDict = {}
     for tup in offsetTuples:  # Format is (Double Pointer, New Pointer, Symbol)
         offset = tup[0]
         sourceRom.seek(offset)
         pointer = ExtractPointer(sourceRom.read(4))
-        pointerList.append(pointer)
         pointerDict[pointer] = (tup[1] + 0x08000000, tup[2])
 
-    offset = 0
+    # Read the searched part of the rom (the first 16MB) once and look at it as a list of 32 bit words.
+    # This used to seek, read and compare against every pointer for each of the 4 million words.
+    sourceRom.seek(0)
+    data = sourceRom.read(0xFFFFFD + 3)
+    words = array('I' if array('I').itemsize == 4 else 'L')
+    words.frombytes(data[:(len(data) // 4) * 4])
+    if sys.byteorder == 'big':
+        words.byteswap()
+
     offsetList = []
-
-    while offset < 0xFFFFFD:
-        if offset in IGNORED_OFFSETS:
-            offset += 4
-            continue
-        elif OFFSET_TO_PUT <= offset < endInsertOffset:  # Skip insert area
-            offset = endInsertOffset
-            while offset % 4 != 0:  # End insert offset is not divisible by 4
-                offset += 1  # Make divisible by 4
+    for index, word in enumerate(words):
+        if word not in pointerDict:
             continue
 
-        sourceRom.seek(offset)
-        word = ExtractPointer(sourceRom.read(4))
+        offset = index * 4
+        if offset >= 0xFFFFFD or offset in IGNORED_OFFSETS:
+            continue
+        if OFFSET_TO_PUT <= offset < endInsertOffset:  # Skip insert area
+            continue
+
+        newPointer, symbol = pointerDict[word]
+        offsetList.append((offset, symbol))
         targetRom.seek(offset)
-
-        for pointer in pointerList:
-            if word == pointer:
-                offsetList.append((offset, pointerDict[pointer][1]))
-                targetRom.write(bytes(pointerDict[pointer][0].to_bytes(4, 'little')))
-                break
-
-        offset += 4
+        targetRom.write(bytes(newPointer.to_bytes(4, 'little')))
 
     return offsetList
 
@@ -212,25 +213,43 @@ def ReplaceBytes(rom: _io.BufferedReader, offset: int, data: str):
         ar += 1
 
 
+# The same headers (e.g. src/config.h) are included by many files. Read each one only once.
+_IncludeCache = {}
+
+
+def _ReadIncludedDefines(path: str):
+    defines = {}
+    errors = []
+    with open(path, 'r') as file:
+        for line in file:
+            if line.startswith('#define '):
+                try:
+                    lineList = line.strip().split()
+                    title = lineList[1]
+
+                    if len(lineList) == 2 or lineList[2].startswith('//') or lineList[2].startswith('/*'):
+                        define = True
+                    else:
+                        define = lineList[2]
+
+                    defines[title] = define
+                except IndexError:
+                    errors.append('Error reading define on line"' + line.strip() + '" in file "' + path + '".')
+
+    return defines, errors
+
+
 def TryProcessFileInclusion(line: str, definesDict: dict) -> bool:
     if line.startswith('#include "'):
         try:
             path = line.split('"')[1].strip()
-            with open(path, 'r') as file:
-                for line in file:
-                    if line.startswith('#define '):
-                        try:
-                            lineList = line.strip().split()
-                            title = lineList[1]
+            if path not in _IncludeCache:
+                _IncludeCache[path] = _ReadIncludedDefines(path)
 
-                            if len(lineList) == 2 or lineList[2].startswith('//') or lineList[2].startswith('/*'):
-                                define = True
-                            else:
-                                define = lineList[2]
-
-                            definesDict[title] = define
-                        except IndexError:
-                            print('Error reading define on line"' + line.strip() + '" in file "' + path + '".')
+            defines, errors = _IncludeCache[path]
+            definesDict.update(defines)
+            for error in errors:
+                print(error)
 
         except Exception as e:
             print('Error including file on line "' + line.strip() + '".')
@@ -397,36 +416,35 @@ def main():
 
                 offsetList.sort()
 
+            # The (multi megabyte) binary is read once and sliced, instead of being read byte by byte
             with open(SPECIAL_INSERTS_OUT, 'rb') as binFile:
-                for offset in offsetList:
-                    originalOffset = offset
-                    dataList = ""
+                binary = binFile.read()
 
-                    if offsetList.index(offset) == len(offsetList) - 1:
-                        while True:
-                            try:
-                                binFile.seek(offset)
-                                dataList += hex(binFile.read(1)[0]) + ' '
-                            except IndexError:
-                                break
+            offsetSet = set(offsetList)
+            firstIndex = {}
+            for index, offset in enumerate(offsetList):
+                firstIndex.setdefault(offset, index)
 
-                            offset += 1
-                    else:
-                        binFile.seek(offset)
-                        word = ExtractPointer(binFile.read(4))
+            for offset in offsetList:
+                if firstIndex[offset] == len(offsetList) - 1:
+                    data = binary[offset:]  # The last block runs until the end of the file
+                else:
+                    if offset >= len(binary):
+                        raise IndexError('special_inserts.asm has an .org past the end of ' + SPECIAL_INSERTS_OUT)
 
-                        while word != 0xFFFFFFFF:
-                            binFile.seek(offset)
-                            dataList += hex(binFile.read(1)[0]) + ' '
-                            offset += 1
+                    # A block ends at the first 0xFFFFFFFF word or where the next block begins
+                    end = binary.find(b'\xff\xff\xff\xff', offset)
+                    nextOffset = next((o for o in offsetList if o > offset), None)
+                    if nextOffset is not None and (end == -1 or nextOffset < end):
+                        end = nextOffset
+                    if end == -1 or end > len(binary):
+                        raise IndexError('Missing end of block at ' + hex(offset) + ' in ' + SPECIAL_INSERTS_OUT)
+                    data = binary[offset:end]
 
-                            if offset in offsetList:  # Overlapping data
-                                break
-
-                            word = ExtractPointer(binFile.read(4))
-
-                    ReplaceBytes(rom, originalOffset, dataList.strip())
-                # Insert free byte replacements
+                if data:
+                    rom.seek(offset)
+                    rom.write(data)
+            # Insert free byte replacements
 
 
         if os.path.isfile(FREE_BYTE_REPLACEMENTS):
@@ -438,12 +456,12 @@ def main():
             def FindFreeSpace(rom: _io.BufferedReader, length: int, start: int = FREE_BYTE_SEARCH_START) -> int:
                 rom.seek(start)
                 data = rom.read()
-                index = 0
-                while index + length <= len(data):
-                    chunk = data[index:index+length]
-                    if all(b in (0x00, 0xFF) for b in chunk):
+                # Find runs of 0x00/0xFF bytes with a regular expression instead of checking
+                # every 4th position byte by byte. Positions are still multiples of 4.
+                for run in re.finditer(b'[\\x00\\xff]{%d,}' % length, data):
+                    index = run.start() + (-run.start()) % 4
+                    if index + length <= run.end():
                         return start + index
-                    index += 4
                 raise Exception(f"No free space found for {length} bytes.")
 
             with open('free_bytereplacements', 'r') as file:

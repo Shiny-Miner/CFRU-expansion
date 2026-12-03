@@ -121,21 +121,33 @@ def image_to_slot(path: Path, expected_size: int) -> bytes:
             )
         if image.mode != "P":
             raise ValueError(f"{path.name}: image must use an indexed palette (mode P)")
-        pixels = bytes(image.getdata())
+        pixels = image.tobytes()  # One palette index per byte (same data as getdata(), much faster)
     if pixels and max(pixels) > 15:
         raise ValueError(f"{path.name}: image uses palette indexes above 15")
 
-    output = bytearray()
     width, height = expected_dimensions
-    tiles_wide = width // 8
-    tiles_high = height // 8
-    for tile_y in range(tiles_high):
-        for tile_x in range(tiles_wide):
-            for y in range(8):
-                row = (tile_y * 8 + y) * width + tile_x * 8
-                for x in range(0, 8, 2):
-                    output.append(pixels[row + x] | (pixels[row + x + 1] << 4))
-    return bytes(output)
+    return pixels_to_slot(pixels, width, height)
+
+
+_SHIFT_LEFT_4 = bytes((value << 4) & 0xFF for value in range(256))
+
+
+def pixels_to_slot(pixels: bytes, width: int, height: int) -> bytes:
+    """Pack 4bpp pixels (one index per byte, indexes 0-15) into GBA tiles of 8x8 pixels."""
+    # Two pixels per byte: the left one in the low nibble, the right one in the high nibble.
+    # Done for the whole image at once instead of pixel by pixel.
+    low = int.from_bytes(pixels[0::2], "little")
+    high = int.from_bytes(pixels[1::2].translate(_SHIFT_LEFT_4), "little")
+    packed = (low | high).to_bytes(len(pixels) // 2, "little")
+
+    # Reorder from rows of the whole image to tile by tile (each tile row is 4 bytes)
+    stride = width // 2
+    return b"".join(
+        packed[(tile_y * 8 + y) * stride + tile_x * 4:(tile_y * 8 + y) * stride + tile_x * 4 + 4]
+        for tile_y in range(height // 8)
+        for tile_x in range(width // 8)
+        for y in range(8)
+    )
 
 
 def read_normal_palettes() -> dict[str, list[int]]:

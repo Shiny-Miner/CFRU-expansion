@@ -288,7 +288,19 @@ def ProcessString(string: str, lineNum: int, maxLength=0, fillWithFF=False) -> s
     return stringToWrite
 
 
+_CharMapCache = None
+
+
 def PokeByteTableMaker():
+    # charmap.tbl never changes while the script runs, but this used to be re-read and re-parsed
+    # for every single line of every .string file. Parse it once and reuse the result.
+    global _CharMapCache
+    if _CharMapCache is None:
+        _CharMapCache = _ParseCharMap()
+    return _CharMapCache
+
+
+def _ParseCharMap():
     dictionary = {}
     with open(CharMap, 'r', encoding="utf-8") as file:
         for line in file:

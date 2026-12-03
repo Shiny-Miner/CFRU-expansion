@@ -7,8 +7,11 @@ import itertools
 import json
 import os
 from pathlib import Path
+import queue
+import re
 import subprocess
 import sys
+import threading
 from string import StringFileConverter
 from make import ChangeFileLine
 import platform
@@ -70,7 +73,26 @@ MON_OW_OFFSET = 0x900000  # ROM file offset for follower-mon overworld graphics
 ASFLAGS = ['-mthumb', '-I', ASSEMBLY]
 LDFLAGS = ['BPRE.ld', '-T', 'linker.ld']
 CFLAGS = ['-mthumb', '-mno-thumb-interwork', '-mcpu=arm7tdmi', '-mtune=arm7tdmi',
-          '-mno-long-calls', '-march=armv4t', '-Wall', '-Wextra', '-Os', '-fira-loop-pressure', '-fipa-pta']
+          '-mno-long-calls', '-march=armv4t', '-Wall', '-Wextra', '-Os', '-fira-loop-pressure', '-fipa-pta',
+          '-pipe']  # -pipe: pass data between compiler stages in memory instead of temp files (same output, less I/O)
+
+# Speed options (inspired by pokeemerald-expansion's `make -j` + header dependency scanning)
+# Number of parallel jobs. Override with the CFRU_JOBS environment variable or `-j N` on the command line.
+# Defaults to the number of CPU cores.
+# Track which headers each C file includes so that editing a header only recompiles the files that use it.
+TRACK_HEADER_DEPENDENCIES = True
+
+# The build runs one type of file at a time: all cores work on every file of the first group, then all
+# of the second group, and so on. Reorder or regroup these as you like. The final link order does not
+# depend on this, so the resulting rom is the same.
+BUILD_PHASES = [
+    ['**/*.s'],                    # Assembly
+    ['**/*.c'],                    # C
+    ['**/*.json'],                 # Flag tables (converted to C)
+    ['**/*.string'],               # Strings
+    ['**/*.png', '**/*.bmp'],      # Images
+    ['**/*.wav', '**/*.mid'],      # Audio and music
+]
 
 TRAINER_DATA_SOURCE = os.path.normpath(os.path.join(SRC, 'Tables', 'trainer_data.c'))
 TRAINER_DATA_DEPENDENCIES = [
@@ -84,45 +106,80 @@ BATTLE_TEXTBOX_DEPENDENCIES = [
 ]
 
 
+# Several files are built at the same time, so everything that prints goes through this lock.
+PrintLock = threading.Lock()
+
+
+def Log(message: str, stream=None):
+    """Print a whole message without it being interleaved with output from other threads."""
+    with PrintLock:
+        print(message, file=stream if stream is not None else sys.stdout)
+        (stream if stream is not None else sys.stdout).flush()
+
+
 class Master:
     @staticmethod
     def init():
-        Master.printedCompilingImages = False
         Master.printedCompilingAudio = False
         Master.printedCompilingMusic = False
 
     @staticmethod
-    def printCompilingImages():
-        if not Master.printedCompilingImages:
-            # Used to tell the script whether or not the string 'Compiling Images' has been printed
-            Master.printedCompilingImages = True
-            print('Compiling Images')
+    def printCompilingImage(sourceFile: str, objectFile: str):
+        # One line per image, in the style of pokefirered's make output (tool, input, output)
+        Log('Compiling image %s -> %s' % (sourceFile, objectFile))
 
     @staticmethod
-    def printCompilingAudio():
-        if not Master.printedCompilingAudio:
-            # Used to tell the script whether or not the string 'Compiling Audio' has been printed
-            Master.printedCompilingAudio = True
-            print('Compiling Audio')
+    def printCompilingAudio(*_):
+        with PrintLock:
+            if not Master.printedCompilingAudio:
+                # Used to tell the script whether or not the string 'Compiling Audio' has been printed
+                Master.printedCompilingAudio = True
+                print('Compiling Audio')
 
     @staticmethod
-    def printCompilingMusic():
-        if not Master.printedCompilingMusic:
-            # Used to tell the script whether or not the string 'Compiling Music' has been printed
-            Master.printedCompilingMusic = True
-            print('Compiling Music')
+    def printCompilingMusic(*_):
+        with PrintLock:
+            if not Master.printedCompilingMusic:
+                # Used to tell the script whether or not the string 'Compiling Music' has been printed
+                Master.printedCompilingMusic = True
+                print('Compiling Music')
+
+
+def GetJobCount() -> int:
+    """Number of files to build in parallel."""
+    jobs = os.environ.get('CFRU_JOBS')
+    args = sys.argv[1:]
+    for i, arg in enumerate(args):
+        if arg == '-j' and i + 1 < len(args):
+            jobs = args[i + 1]
+        elif arg.startswith('-j') and arg[2:].isdigit():
+            jobs = arg[2:]
+    try:
+        return max(1, int(jobs))
+    except (TypeError, ValueError):
+        return os.cpu_count() or 1
 
 
 def RunCommand(cmd: [str]):
-    """Runs the command line command."""
-    try:
-        subprocess.check_output(cmd)
-    except subprocess.CalledProcessError as e:
-        try:
-            print(e.output.decode(), file=sys.stderr)
-        except:
-            print(e)
+    """Runs the command line command.
+
+    Output is captured so that the messages of files which are built in parallel never get mixed up.
+    As before, stdout is only shown if the command fails; stderr (compiler warnings) is always shown."""
+    process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    out, err = process.communicate()
+    out = out.decode(errors='replace')
+    err = err.decode(errors='replace')
+
+    if process.returncode != 0:
+        with PrintLock:
+            if out:
+                print(out, file=sys.stderr)
+            if err:
+                print(err, file=sys.stderr)
         sys.exit(1)
+    elif err:
+        with PrintLock:
+            print(err, file=sys.stderr, end='' if err.endswith('\n') else '\n')
 
 
 def CreateOutputFile(fileName: str, newFileName: str) -> [str, bool]:
@@ -188,7 +245,7 @@ def DoMiddleManAssembly(originalFile: str, assemblyFile: str, flagFile: str, fla
         # If the .o file was created after the original and flag file were last modified
         return objectFile
     else:  # The original file or the flag file were modified recently
-        printingFunc()
+        printingFunc(originalFile, objectFile)
         RunCommand(cmd)
 
     if isMusic:  # Try to update the voicegroup manually
@@ -222,7 +279,7 @@ def ProcessAssembly(assemblyFile: str) -> str:
         return objectFile  # No point in recompiling file
 
     try:
-        print('Assembling %s' % assemblyFile)
+        Log('Assembling %s' % assemblyFile)
         cmd = [AS] + ASFLAGS + ['-c', assemblyFile, '-o', objectFile]
         RunCommand(cmd)
 
@@ -255,15 +312,57 @@ def ProcessC(cFile: str) -> str:
             for dependency in BATTLE_TEXTBOX_DEPENDENCIES
         )
 
+    # Recompile if any header the file included last time has changed since (see TRACK_HEADER_DEPENDENCIES)
+    if not regenerateObjectFile and TRACK_HEADER_DEPENDENCIES:
+        regenerateObjectFile = HeadersChanged(objectFile)
+
     if regenerateObjectFile is False:
         return objectFile  # No point in recompiling file
-    return ProcessCToObjectFile(cFile, objectFile)
+    return ProcessCToObjectFile(cFile, objectFile, TRACK_HEADER_DEPENDENCIES)
 
 
-def ProcessCToObjectFile(cFile: str, objectFile: str) -> str:
+def DependencyFile(objectFile: str) -> str:
+    return os.path.splitext(objectFile)[0] + '.d'
+
+
+def ReadDependencies(depFile: str):
+    """Parse a make-style dependency file written by the compiler. Returns None if it can't be used."""
     try:
-        print('Compiling %s' % cFile)
+        with open(depFile, 'r') as file:
+            text = file.read()
+    except OSError:
+        return None
+
+    text = re.sub(r'\\\r?\n', ' ', text)
+    colon = text.find(': ')
+    if colon == -1:
+        return None
+    return [dep.replace('\\ ', ' ') for dep in re.split(r'(?<!\\)\s+', text[colon + 2:].strip()) if dep]
+
+
+def HeadersChanged(objectFile: str) -> bool:
+    """True if a header used by the object file was modified after the object file was built."""
+    dependencies = ReadDependencies(DependencyFile(objectFile))
+    if dependencies is None:
+        return True  # Built without dependency info (or an older build); compile once to get it
+
+    objectMtime = os.path.getmtime(objectFile)
+    for dependency in dependencies:
+        try:
+            if os.path.getmtime(dependency) >= objectMtime:
+                return True
+        except OSError:  # Header was removed or moved
+            return True
+    return False
+
+
+def ProcessCToObjectFile(cFile: str, objectFile: str, trackHeaders: bool = False) -> str:
+    try:
+        Log('Compiling %s' % cFile)
         cmd = [CC] + CFLAGS + ['-c', cFile, '-o', objectFile]
+        if trackHeaders:
+            # -MMD: also write which (non system) headers were included, to <object>.d
+            cmd += ['-MMD', '-MF', DependencyFile(objectFile)]
         RunCommand(cmd)
 
     except FileNotFoundError:
@@ -339,7 +438,7 @@ def ProcessString(stringFile: str) -> str:
         # If the .o file was created after the string file was last modified
         return objectFile
 
-    print('Building Strings %s' % stringFile)
+    Log('Building Strings %s' % stringFile)
     StringFileConverter(stringFile)
 
     cmd = [AS] + ASFLAGS + ['-c', assemblyFile, '-o', objectFile]
@@ -377,7 +476,7 @@ def ProcessImage(imageFile: str) -> str:
         sys.exit(1)
 
     return DoMiddleManAssembly(imageFile, assemblyFile, flagFile, flags, cmd,
-                               MakeOutputImageFile, Master.printCompilingImages, False)
+                               MakeOutputImageFile, Master.printCompilingImage, False)
 
 
 def ProcessAudio(audioFile: str) -> str:
@@ -478,7 +577,7 @@ def BuildFollowerMonSprites() -> str:
         os.path.getmtime(objectFile) <= os.path.getmtime(path) for path in inputs
     )
     if rebuild:
-        print('Compiling follower-mon overworld sprites')
+        Log('Compiling follower-mon overworld sprites')
         RunCommand([sys.executable, helper, 'build', binary, assembly, hex(MON_OW_OFFSET)])
         RunCommand([AS] + ASFLAGS + ['-c', assembly, '-o', objectFile])
     with open(offsetFile, 'w') as file:
@@ -486,8 +585,8 @@ def BuildFollowerMonSprites() -> str:
     return objectFile
 
 
-def RunGlob(globString: str, fn) -> map:
-    """Glob recursively and run the processor function on each file in result."""
+def GatherFiles(globString: str) -> list:
+    """Glob recursively and return the files to process (in a stable order)."""
     if globString == '**/*.png' or globString == '**/*.bmp':  # Search the GRAPHICS location
         directory = GRAPHICS
     elif globString == '**/*.s' or globString == '**/*.json':
@@ -502,24 +601,87 @@ def RunGlob(globString: str, fn) -> map:
     if sys.version_info > (3, 4):
         try:
             files = glob(os.path.join(directory, globString), recursive=True)
-            files = [f for f in files if os.path.normpath(os.path.dirname(f)) != BATTLE_TEXTBOX_GRAPHICS]
-            return map(fn, files)
+            return [f for f in files if os.path.normpath(os.path.dirname(f)) != BATTLE_TEXTBOX_GRAPHICS]
 
         except TypeError:
             print('Error compiling. Please make sure Python has been updated to the latest version.')
             sys.exit(1)
     else:
         files = [str(f) for f in Path(directory).glob(globString)]
-        files = [f for f in files if os.path.normpath(os.path.dirname(f)) != BATTLE_TEXTBOX_GRAPHICS]
-        return map(fn, files)
+        return [f for f in files if os.path.normpath(os.path.dirname(f)) != BATTLE_TEXTBOX_GRAPHICS]
+
+
+def RunGlob(globString: str, fn) -> map:
+    """Glob recursively and run the processor function on each file in result."""
+    return map(fn, GatherFiles(globString))
+
+
+def RunParallel(tasks: list) -> list:
+    """Run the tasks (functions without arguments) on several threads and return their results in task order.
+
+    The order matters: the object files get linked in the same order as they were found, so the output
+    is identical to a build with one job. The threads mostly wait for the compiler/assembler/grit processes,
+    so this scales with the number of cores."""
+    jobs = GetJobCount()
+    if jobs <= 1 or len(tasks) <= 1:
+        return [task() for task in tasks]
+
+    # Note: concurrent.futures can't be used here. It imports the standard 'string' module,
+    # which scripts/string.py shadows, so a small worker pool is built from threading + queue.
+    results = [None] * len(tasks)
+    errors = []
+    pending = queue.Queue()
+    for index in range(len(tasks)):
+        pending.put(index)
+    stop = threading.Event()
+
+    def worker():
+        while not stop.is_set():
+            try:
+                index = pending.get_nowait()
+            except queue.Empty:
+                return
+            try:
+                results[index] = tasks[index]()
+            except BaseException as e:  # Includes SystemExit from RunCommand
+                errors.append((index, e))
+                stop.set()  # Don't start any more files
+                return
+
+    threads = [threading.Thread(target=worker, daemon=True) for _ in range(min(jobs, len(tasks)))]
+    for thread in threads:
+        thread.start()
+    try:
+        for thread in threads:
+            while thread.is_alive():
+                thread.join(0.2)  # Short waits so Ctrl+C is handled promptly
+    except KeyboardInterrupt:
+        stop.set()
+        for thread in threads:
+            thread.join()
+        raise
+
+    if errors:
+        raise sorted(errors, key=lambda error: error[0])[0][1]  # Report the first failing file in build order
+    return results
+
+
+def MakeTask(processFile, file: str, lock):
+    def task():
+        with lock:
+            return processFile(file)
+    return task
 
 
 def main():
     Master.init()
     startTime = datetime.now()
-    # Convert Showdown-style trainer overrides before compiling C sources.
-    RunCommand([sys.executable, 'scripts/trainer_party.py', 'build'])
-    RunCommand([sys.executable, 'scripts/battle_textbox.py', 'build'])
+    # Convert Showdown-style trainer overrides and the battle textbox before compiling C sources.
+    # They don't depend on each other, so they run side by side.
+    RunParallel([
+        lambda: RunCommand([sys.executable, 'scripts/trainer_party.py', 'build']),
+        lambda: RunCommand([sys.executable, 'scripts/battle_textbox.py', 'build']),
+    ])
     globs = {
             '**/*.s': ProcessAssembly,
             '**/*.c': ProcessC,
@@ -541,12 +703,19 @@ def main():
         pass
 
     try:
-        # Gather source files and process them
-        followerMonSprites = BuildFollowerMonSprites()
-        objects = itertools.chain([[followerMonSprites]], itertools.starmap(RunGlob, globs.items()))
+        # Process one type of file at a time, each on all cores (see BUILD_PHASES)
+        objects = RunParallel([BuildFollowerMonSprites])
+        stemLocks = {}  # Files that would write the same intermediate file (e.g. a.png and a.bmp) must not run at once
+        for phase in BUILD_PHASES:
+            tasks = []
+            for globString in phase:
+                for file in GatherFiles(globString):
+                    stem = os.path.normcase(os.path.splitext(os.path.abspath(file))[0])
+                    tasks.append(MakeTask(globs[globString], file, stemLocks.setdefault(stem, threading.Lock())))
+            objects += RunParallel(tasks)
 
         # Link and extract raw binary
-        linked = LinkObjects(itertools.chain.from_iterable(objects))
+        linked = LinkObjects(objects)
         Objcopy(linked)
 
     except Exception as e:

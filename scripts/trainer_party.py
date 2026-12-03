@@ -266,12 +266,33 @@ def generate(trainers: list[Trainer], symbols: Symbols) -> tuple[str, str]:
     return "\n".join(parties), "\n".join(overrides)
 
 
-def build(root: Path = ROOT) -> None:
+def up_to_date(root: Path = ROOT) -> bool:
+    """True if both generated headers are newer than everything they are made from."""
+    outputs = [root / PARTIES_OUT.relative_to(ROOT), root / TRAINERS_OUT.relative_to(ROOT)]
+    if not all(path.is_file() for path in outputs):
+        return False
+    inputs = [root / PARTY_FILE.relative_to(ROOT), Path(__file__).resolve(), root / "include/battle.h"]
+    inputs += [root / relative for relative, _ in Symbols.FILES.values()]
+    oldestOutput = min(path.stat().st_mtime for path in outputs)
+    return all(path.stat().st_mtime < oldestOutput for path in inputs)
+
+
+def write_if_changed(path: Path, text: str) -> None:
+    # Keep the file's modification time when nothing changed, so that files including it aren't recompiled
+    if path.is_file() and path.read_text(encoding="utf-8") == text:
+        return
+    path.write_text(text, encoding="utf-8")
+
+
+def build(root: Path = ROOT, force: bool = False) -> None:
+    if not force and up_to_date(root):
+        print("Trainer overrides are up to date.")
+        return
     party_file = root / PARTY_FILE.relative_to(ROOT)
     trainers = parse(party_file.read_text(encoding="utf-8"))
     parties, overrides = generate(trainers, Symbols(root))
-    (root / PARTIES_OUT.relative_to(ROOT)).write_text(parties + "\n", encoding="utf-8")
-    (root / TRAINERS_OUT.relative_to(ROOT)).write_text(overrides + "\n", encoding="utf-8")
+    write_if_changed(root / PARTIES_OUT.relative_to(ROOT), parties + "\n")
+    write_if_changed(root / TRAINERS_OUT.relative_to(ROOT), overrides + "\n")
     print(f"Generated {len(trainers)} trainer override(s).")
 
 
@@ -281,7 +302,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=ROOT)
     args = parser.parse_args(argv)
     try:
-        build(args.root.resolve())
+        build(args.root.resolve(), force=args.command == "check")
         return 0
     except (OSError, PartyError, ValueError) as exc:
         print(f"trainer_party: error: {exc}", file=sys.stderr)
