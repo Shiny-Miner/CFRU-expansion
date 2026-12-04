@@ -66,6 +66,7 @@ static bool8 ProcessPreAttackAnimationFuncs(void);
 static bool8 TryStrongWindsWeakenAttack(u8 bank);
 static bool8 TryActivateWeakenessBerry(u8 bank, u8 resultFlags);
 static bool8 IsSingleTargetOfDoublesSpreadMove(void);
+static bool8 IsFastBattleMessagesOn(void);
 static bool8 IsDoubleSpreadMove(void);
 static bool8 DoesBankNegateDamage(u8 bank, u16 move);
 static void TryContraryChangeStatAnim(u8 bank, u16* argumentPtr);
@@ -473,7 +474,7 @@ void atk09_attackanimation(void)
 		else
 		{
 			#ifdef FLAG_FAST_BATTLE_MESSAGES
-			if (FlagGet(FLAG_FAST_BATTLE_MESSAGES))
+			if (IsFastBattleMessagesOn())
 				gBattlescriptCurrInstr++;
 			else
 			#endif
@@ -543,7 +544,7 @@ void atk09_attackanimation(void)
 		else if (!IsDoubleSpreadMove() || !gNewBS->calculatedSpreadMoveData)
 		{
 			#ifdef FLAG_FAST_BATTLE_MESSAGES
-			if (FlagGet(FLAG_FAST_BATTLE_MESSAGES))
+			if (IsFastBattleMessagesOn())
 				gBattlescriptCurrInstr++;
 			else
 			#endif
@@ -1244,6 +1245,17 @@ void atk0F_resultmessage(void)
 	}
 }
 
+static bool8 IsFastBattleMessagesOn(void)
+{
+	#ifdef ALWAYS_FAST_BATTLE_MESSAGES
+	return TRUE;
+	#elif defined FLAG_FAST_BATTLE_MESSAGES
+	return FlagGet(FLAG_FAST_BATTLE_MESSAGES);
+	#else
+	return FALSE;
+	#endif
+}
+
 void atk12_waitmessage(void)
 {
 	if (gBattleExecBuffer == 0)
@@ -1257,7 +1269,7 @@ void atk12_waitmessage(void)
 			u16 toWait = T2_READ_16(gBattlescriptCurrInstr + 1);
 			if (++gPauseCounterBattle >= toWait
 			#ifdef FLAG_FAST_BATTLE_MESSAGES
-			|| FlagGet(FLAG_FAST_BATTLE_MESSAGES)
+			|| IsFastBattleMessagesOn()
 			#endif
 			|| gMain.newKeys & A_BUTTON)
 			{
@@ -2010,7 +2022,7 @@ void atk45_playanimation(void)
 	else if (gHitMarker & HITMARKER_NO_ANIMATIONS)
 	{
 		#ifdef FLAG_FAST_BATTLE_MESSAGES
-		if (FlagGet(FLAG_FAST_BATTLE_MESSAGES))
+		if (IsFastBattleMessagesOn())
 			gBattlescriptCurrInstr += 7;
 		else
 		#endif
