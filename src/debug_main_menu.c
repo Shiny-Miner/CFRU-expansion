@@ -297,7 +297,6 @@ static void Debug_Util_UnlockFlySpots(void);
 static void Debug_Party_HatchEggs(void);
 static void Debug_Flags_DexAll(void);
 static void Debug_Flags_ToggleBadges(void);
-static void Debug_Flags_ToggleGameClear(void);
 static void Debug_Bag_FillItems(void);
 static void Debug_Bag_FillBalls(void);
 static void Debug_Bag_FillTMs(void);

@@ -14,6 +14,7 @@
 //Exported Functions
 bool8 InitDexNavHUD(u16 species, u8 environment, bool8 detectorMode);
 bool8 IsDexNavHudActive(void);
+bool8 GetGen8SpeciesForDexNavDetectorMode(u8 blockProperties);
 void TryFreeDexnavState(void);
 u8 GetPlayerDistance(s16 x, s16 y);
 

@@ -1939,6 +1939,50 @@ bool8 IsDexNavHudActive(void)
 	return FuncIsActiveTask(Task_ManageDexNavHUD);
 }
 
+#ifdef DEXNAV_DETECTOR_MODE
+//Called from overworld.c when walking. Picks a Gen 8+ Pokemon from the current area's encounter table and stores it in Var8000 (species) and Var8001 (environment).
+bool8 GetGen8SpeciesForDexNavDetectorMode(u8 blockProperties)
+{
+	const struct WildPokemonInfo* info;
+	u8 count, environment;
+	u16 candidates[LAND_WILD_COUNT];
+	u8 numCandidates = 0;
+
+	if (blockProperties == TILE_FLAG_ENCOUNTER_TILE)
+	{
+		info = LoadProperMonsData(LAND_MONS_HEADER);
+		count = LAND_WILD_COUNT;
+		environment = ENCOUNTER_TYPE_LAND;
+	}
+	else if (blockProperties == TILE_FLAG_SURFABLE)
+	{
+		info = LoadProperMonsData(WATER_MONS_HEADER);
+		count = WATER_WILD_COUNT;
+		environment = ENCOUNTER_TYPE_WATER;
+	}
+	else
+		return FALSE;
+
+	if (info == NULL || info->wildPokemon == NULL)
+		return FALSE;
+
+	for (u8 i = 0; i < count; ++i)
+	{
+		u16 species = info->wildPokemon[i].species;
+
+		if (species >= SPECIES_GROOKEY && species < NUM_SPECIES) //Gen 8 and later
+			candidates[numCandidates++] = species;
+	}
+
+	if (numCandidates == 0)
+		return FALSE;
+
+	Var8000 = candidates[Random() % numCandidates];
+	Var8001 = environment;
+	return TRUE;
+}
+#endif
+
 // ========================================== //
 // ================== GUI =================== //
 // ========================================== //

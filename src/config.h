@@ -16,6 +16,7 @@
 //#define DEBUG_DYNAMAX //Dynamax can be used in Dynamax battles without a Dynamax Band
 //#define DEBUG_AI_CHOICES //Removes the frame-based randomness of the AI's decisions
 //#define DEBUG_TERASTAL //Terastallization can be used in any battle without a Tera Orb
+//#define DEBUG_HOF //Hall of Fame debug behaviour
 
 /*===== General Vars =====*/
 #define VAR_TERRAIN 0x5000 //Set to a terrain type for a battle to begin with the given terrain
@@ -73,7 +74,7 @@
 #define FLAG_DAILY_EVENTS_START 0xE00 //To flag + 0xFF, resets every new day.
 
 /*===== Start Menu/Poketools Flags =====*/
-#define BW_START_MENU_COMPATIBILITY //Delegate menu return callbacks to an externally installed start menu
+//#define BW_START_MENU_COMPATIBILITY //CAUTIION: Delegate menu return callbacks to an externally installed start menu, freeze the callback from vanilla start menu. Only turn on if you have BW_start_menu
 #define FLAG_SYS_BAG_HIDE 0x91B		//Toggle bag off
 #define FLAG_SYS_PLAYER_HIDE 0x91C	//Toggle [player] off
 #define FLAG_SYS_SAVE_HIDE 0x91D	//Toggle save off
@@ -165,6 +166,9 @@ enum //These vars need to be one after the other (hence the enum)
 #define MB_HEADBUTT_TREE 0xA6 //The tile behaviour byte for starting a wild encounter by headbutting a tree
 //#define MB_UNDERGROUND_MINING 0xA7 //the tile behaviour byte for underground mining (CAUTION: Needs you to define your maps in include/constants/maps.h)
 #define MB_LAVA 0xA8 //The Tile behaviour for Lava Surf. (Surfing on Lava using fire type mons)
+#define MB_PSYCHIC_BARRIER 0xAA //Tile behaviour byte for psychic barriers (pick a free byte)
+#define MB_CLIMBABLE_LADDER 0xAB //Tile behaviour byte for climbable ladders (pick a free byte)
+#define MB_HIDDEN_GROTTO_FOREST 0xAC //Tile behaviour byte for hidden grotto forest (pick a free byte)
 
 #define MAP_PLAYER_HOME ((4 << 8) | 0) //The map bank and map number of the player's home
 
@@ -393,7 +397,77 @@ enum //These vars need to be one after the other (hence the enum)
 #define OW_SHADOWS // if defined, overworld sprites will have shadows.
 #define OW_SHADOW_OPACITY 8 // Shadow opacity: 0 (invisible) to 16 (opaque).
 #define NEW_BAG_UI_EXPANSION //If defined, will use the new bag UI made by us. It also adds new pockets to bag increasing overall capacity. Highly recommended!
-//#define REMOVE_OAKS_INTRO //Uncomment this to remove Oak's intro. This is useful if you want to do testing or so.
+
+/*===== Extra Features =====*/
+#define ACTUAL_PLA_MOVE_POWERS //Moves like Esper Wing/Splinter use their real Legends: Arceus power
+#define SWARM_CHANGE_HOURLY //Swarms change every hour if the swarm table has exactly 24 entries, otherwise every 2 hours. (The TV swarm script is only hooked up for Unbound)
+#define DEXNAV_DETECTOR_MODE //DexNav HUD starts after a script (detector style). Needs GetGen8SpeciesForDexNavDetectorMode in dexnav.c
+//#define TMS_DONT_RESTORE_PP //Teaching a TM over a move keeps the old PP instead of restoring it
+#define SEND_EGGS_TO_PC_IF_MAX_PARTY //Daycare eggs go straight to the PC if the party is full
+//#define NO_FIELD_MOVES //Hide field moves in the party menu
+#define INGAME_TRADE_MONS_ALWAYS_OBEY //In-game trade Pokemon never disobey (non-Unbound: detected by the "in-game trade" met location)
+#define BUTTON_PRESS_INCREASES_CATCH_ODDS //Mashing A (or B+Down) during the catch shakes raises catch odds
+//#define BOX_PRESET_TEAMS 14 //Box number used as a Battle Box (Hoopa/Shaymin don't revert there). Set your own box id
+
+/*===== Battle Flags - Cleared Automatically (engine clears them when the battle ends, set them before each battle) =====*/
+#define FLAG_TRICK_ROOM_BATTLE 0xA10 //Trick Room speed rule for the whole battle
+#define FLAG_TAILWIND_BATTLE 0xA11 //Flying-types always count as having Tailwind
+#define FLAG_RAINBOW_BATTLE 0xA12 //Dragon-types always count as having a Rainbow
+#define FLAG_WEIGHT_SPEED_BATTLE 0xA13 //Speed is decided by weight
+#define FLAG_PRIMORDIAL_SEA_BATTLE 0xA14 //Drizzle rain becomes Primordial Sea
+#define FLAG_DELTA_STREAM_BATTLE 0xA15 //Delta Stream active for the whole battle
+#define FLAG_VICIOUS_SANDSTORM_BATTLE 0xA16 //Sand Stream sandstorm becomes a Vicious (primal) sandstorm
+#define FLAG_MAGNET_RISE_BATTLE 0xA17 //Magnet Rise field effect for the whole battle
+#define FLAG_PIXIE_BATTLE 0xA18 //Pixie battle rule (Battle Circus "Pixies")
+#define FLAG_SHADOW_SHIELD_BATTLE 0xA19 //Shadow Shield battle rule
+#define FLAG_BAD_THOUGHTS_BATTLE 0xA1A //Bad Thoughts battle rule (Battle Circus)
+#define FLAG_CAMOMONS_BATTLE 0xA1B //Camomons: Pokemon take the types of their moves
+#define FLAG_RING_CHALLENGE_BATTLE 0xA1C //Ring Challenge battle type (uses the banned type vars)
+#define FLAG_AI_CONTROL_BATTLE 0xA1D //The AI controls your side too
+#define FLAG_BATTLE_YOURSELF 0xA1E //The opposing trainer is built from your own party
+#define FLAG_USE_HALF_PARTNER_TEAM 0xA1F //Multi battle: partner's team replaces only the second half of your party, you keep control
+#define FLAG_PRESET_RANDOM_TEAM 0xA20 //Random Battle Tower: don't regenerate your team
+#define FLAG_PRESET_FRONTIER_OPPONENT_TEAM 0xA21 //Frontier: don't generate the opponent's team (use your preset one)
+#define FLAG_ALWAYS_CATCHABLE 0xA22 //Wild Pokemon can always be caught
+#define FLAG_START_WITH_RAID_SHIELDS 0xA23 //Raid boss starts with its shields up
+#define FLAG_SCALE_WILD_BOSS_LEVEL 0xA24 //Scales your partner's level up against a scaled wild boss
+#define FLAG_SINGLE_TRAINER_MON_TOTEM_BOOST 0xA25 //Totem omniboost only applies to the first Pokemon
+#define FLAG_TEMP_DISABLE_RANDOMIZER 0xA26 //Temporarily turns the species randomizer off
+#define FLAG_HOOPA_SOS_BATTLE 0xA27 //Wild double battle where Hoopa calls allies (needs SPECIES_HOOPA_UNBOUND)
+#define FLAG_LEGENDARY_APPEARED_STRING 0xA28 //Wild intro text: a legendary Pokemon appeared
+#define FLAG_WORST_NIGHTMARE_STRING 0xA29 //Wild intro text: worst nightmare message
+#define FLAG_TWO_WILD_POKEMON_ATTACKED_STRING 0xA2A //Wild double intro text: two Pokemon attacked
+#define FLAG_DISPLAY_OPPOSING_FOR_WILD 0xA2B //Wild battle messages say "the opposing X"
+
+/*===== Battle Flags - Manual (stay set until you clearflag them in a script) =====*/
+#define FLAG_METRONOME_BATTLE 0xA2C //Every Pokemon only knows Metronome
+#define FLAG_SCALEMONS_GAME 0xA2D //Scalemons format (scaled base stats)
+#define FLAG_DONT_OFFER_NICKNAMES_BATTLE 0xA2E //Skip the nickname prompt after catching or hatching
+#define FLAG_BACKUP_ENEMY_TEAM 0xA2F //Backs up the foe's party at battle start so it can be restored
+#define FLAG_SEMI_SHIFT 0xA30 //Forces the Semi-Shift battle style
+#define FLAG_BENJAMIN_BUTTERFREE_BATTLE 0xA31 //Saves your party before the battle and restores it afterwards
+
+/*===== Item / system vars =====*/
+#define VAR_POWER_ITEM_LEVEL 0x515A //Upgrade level of Power items (shown as "Lv N" in the bag from level 2 up)
+#define VAR_MACHO_BRACE_LEVEL 0x515B //Upgrade level of the Macho Brace (shown from level 3 up; also used for EXP)
+#define VAR_LUCKY_EGG_LEVEL 0x515C //Upgrade level of the Lucky Egg (shown from level 2 up; also used for EXP)
+#define VAR_AMULET_COIN_LEVEL 0x515D //Upgrade level of Amulet Coin/Luck Incense (shown from level 3 up)
+#define VAR_ITEM_RESTRICTIONS 0x515E //Battle item rule (mainly trainer battles; needs VAR_GAME_DIFFICULTY): 0 none, 1 max 4 items, 2 no items, 3 no player items + AI-only item use
+#define VAR_QUICK_RUN_COMBO 0x515F //Set to 1 to enable a B + A quick-run combo in the battle action menu (also disables plain R-button run)
+#define VAR_CATCH_RATE_BONUS 0x5160 //Percent bonus to the ball multiplier (e.g. 10 makes a 5x ball 5.5x)
+#define VAR_TAKE_WILD_ITEM 0x5161 //Wild held item after catching: 0 prompt, 1 always take, 2 never take
+#define VAR_WILD_BGM_OVERRIDE 0x5162 //Song id to play in wild battles (0 = normal music)
+#define VAR_TRAINER_BGM_OVERRIDE 0x5163 //Song id to play in trainer battles (0 = normal music)
+#define VAR_BATTLE_TRANSITION_LOGO 0x5164 //Preset logo for the Vs. transition (0 = pick from the trainer class)
+#define VAR_RAID_NUMBER_OFFSET 0x5167 //Changes all raid spawns for the current hour (helps Wishing Piece)
+#define VAR_RING_CHALLENGE_BANNED_TYPE_1 0x5168 //Type banned in the Ring Challenge (slot 1)
+#define VAR_RING_CHALLENGE_BANNED_TYPE_2 0x5169 //Type banned in the Ring Challenge (slot 2)
+#define VAR_RING_CHALLENGE_BANNED_TYPE_3 0x516A //Type banned in the Ring Challenge (slot 3)
+#define VAR_LAST_SAVE 0x516B //Stores the date/time of the last save (uses 2 vars: 0x516B and 0x516C)
+
+/*===== CAUTION: these two change existing behaviour when defined - left commented on purpose =====*/
+//#define VAR_KEYSTONE 0x5166 //Mega keystone is read from this var instead of searching the bag. Mega Evolution stops working until a script sets it to the keystone item id!
+//#define VAR_DAYCARE_NUM_EGGS 0x5165 //Daycare counts waiting eggs (up to 100) in this var instead of using FLAG_PENDING_DAYCARE_EGG. Your daycare script must be changed to use it!
 
 /* New Battle Textbox */
 #define NEW_BATTLE_TEXTBOX //Dark UI for the battle message box, action menu (FIGHT/BAG/POKEMON/RUN), move menu and Yes/No box. Comment out to use the vanilla look.
@@ -405,6 +479,7 @@ enum //These vars need to be one after the other (hence the enum)
 #define ALWAYS_FAST_BATTLE_MESSAGES //Battle messages never wait once they've finished printing, as if FLAG_FAST_BATTLE_MESSAGES was always set (the player can still press A to skip too)
 #define INSTANT_TEXT // Enable Instant Text. Some Hack Authors might want this disabled because of the effects instant text has on pacing
 #define AUTOSCROLL_TEXT_BY_HOLDING_R //Text will scroll automatically by holding R.
+//#define REMOVE_OAKS_INTRO //Uncomment this to remove Oak's intro. This is useful if you want to do testing or so.
 
 /* Quest Menu (Unbound style) */
 

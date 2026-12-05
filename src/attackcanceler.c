@@ -34,6 +34,14 @@ attackcanceler.c
 typedef bool8 (*IsIngameTradeMon_T) (struct Pokemon* mon);
 #define IsIngameTradeMon ((IsIngameTradeMon_T) (0x801D86C |1)) //From Battle Tower Scripts
 #endif
+#if (defined INGAME_TRADE_MONS_ALWAYS_OBEY && !defined UNBOUND)
+#include "../include/constants/region_map_sections.h"
+static bool8 IsIngameTradeMon(struct Pokemon* mon)
+{
+	//Vanilla in-game trades mark the Pokemon's met location as "in-game trade"
+	return GetMonData(mon, MON_DATA_MET_LOCATION, NULL) == METLOC_IN_GAME_TRADE;
+}
+#endif
 
 //This file's functions:
 static u8 AtkCanceller_UnableToUseMove(void);

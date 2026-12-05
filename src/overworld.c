@@ -1520,9 +1520,7 @@ bool8 TryStartStepCountScript(u16 metatileBehavior)
 		}
 
 		#ifdef DEXNAV_DETECTOR_MODE
-		extern bool8 GetGen8SpeciesForDexNavDetectorMode(u8 blockProperties);
 		if (FlagGet(FLAG_SYS_DEXNAV)
-		&& FlagGet(FLAG_GEN_8_PLACED_IN_GAME)
 		&& VarGet(VAR_R_BUTTON_MODE) == OPTIONS_R_BUTTON_MODE_DEXNAV //Only when player is trying to use the DexNav to find Pokemon
 		&& (Random() % 10) == 0 //Adjust rate so it doesn't happen as often
 		&& Overworld_GetFlashLevel() == 0 //DexNav can't be used here in general
