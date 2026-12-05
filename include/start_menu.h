@@ -12,8 +12,6 @@ void __attribute__((long_call)) DestroySafariZoneStatsWindow(void);
 void __attribute__((long_call)) AppendToList(u8* list, u8* pos, u8 newEntry);
 void DrawTime(void);
 
-//#define BW_START_MENU
-
 struct StartMenuResources
 {
   u8 cursorpos[2];

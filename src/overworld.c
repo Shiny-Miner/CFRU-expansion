@@ -3136,7 +3136,7 @@ static bool8 ReturnFieldOpenedMenuWithFollowerPalette(void)
 
 void CB2_ReturnToFieldWithOpenMenuHook(void)
 {
-	#ifdef BW_START_MENU
+	#ifdef BW_START_MENU_COMPATIBILITY
 	sStartMenuPtr = Calloc(sizeof(struct StartMenuResources));
 	sStartMenuPtr->cursorpos[0] = VarGet(0x8000); 
 	sStartMenuPtr->cursorpos[1] = VarGet(0x8001);
