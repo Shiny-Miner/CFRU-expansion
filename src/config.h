@@ -430,3 +430,27 @@ enum //These vars need to be one after the other (hence the enum)
 
 /* Trainer Data */
 #define EXPAND_TRAINERS // Makes trainers editable, well useless if OPEN_WORLD_TRAINERS is being used.
+
+//Overworld Wild Encounters (ported from pokeemerald-expansion, include/config/wild_encounter.h)
+//Wild Pokemon appear as visible objects on the map and start a battle when touched. Comment out OW_WILD_ENCOUNTERS to disable the whole feature.
+#define OW_WILD_ENCOUNTERS
+
+#ifdef OW_WILD_ENCOUNTERS
+#define WE_VANILLA_RANDOM TRUE                     //If TRUE, Pokemon can still randomly appear on tiles that can trigger wild encounters as in vanilla, alongside the overworld ones. Set to FALSE to only have overworld encounters.
+#define WE_OWE_FLAG_DISABLED 0                     //If set to a flag, OWE spawns are disabled while it is set. 0 = no flag.
+#define WE_FLAG_NO_ENCOUNTER 0                     //If set to a flag, all wild encounters (including OWEs) are disabled while it is set. 0 = no flag.
+#define WE_OWE_SPECIAL_ONLY FALSE                  //If TRUE, only roamers spawn as OWEs.
+#define WE_OWE_RESTRICT_METATILE TRUE              //If TRUE, OWEs can only walk on tiles that could trigger a wild encounter (grass for land mons, water for water mons).
+#define WE_OWE_RESTRICT_MAP TRUE                   //If TRUE, OWEs can't leave the map they spawned in.
+#define WE_OWE_UNRESTRICT_SIGHT FALSE              //If TRUE, an OWE that has noticed the player ignores the movement restrictions above.
+#define WE_OWE_SPAWN_REPLACEMENT FALSE             //If TRUE, when the spawn cap is reached the oldest OWE is replaced by a new one.
+#define WE_OWE_FLEE_DESPAWN TRUE                   //If TRUE, fleeing OWEs that are cornered despawn.
+#define WE_OWE_SHINY_SPARKLE FALSE                 //If TRUE, shiny OWEs play the shiny sound on spawn instead of their cry.
+#define WE_OWE_DESPAWN_SOUND FALSE                 //If TRUE, a sound plays when an OWE despawns on screen.
+#define WE_OWE_APPROACH_FOR_BATTLE TRUE            //If TRUE, an OWE walks up to the player before the battle starts when it was reached from a distance.
+#define WE_OWE_PREVENT_SHINY_DESPAWN FALSE         //If TRUE, shiny OWEs don't despawn when they walk off screen.
+#define WE_OWE_PREVENT_SPECIAL_MOVEMENT_DESPAWN TRUE //If TRUE, OWEs with the no-despawn flag also don't despawn from their flee / despawn-on-notice behaviour.
+#define WE_OWE_DESPAWN_ON_ENTER_TOWN TRUE          //If TRUE, generated OWEs despawn when the player walks into a town or city.
+#define WE_OWE_NO_REPEL_DEXNAV_COLLISION FALSE     //If TRUE, touching an OWE does not start a battle while a repel is active or the DexNav is searching.
+#define OWE_TEST_CYCLE_BEHAVIORS                   //TESTING ONLY (not in the expansion): generated OWEs cycle through all six behaviours by spawn slot. Remove this line to use gOWESpeciesBehaviorId.
+#endif

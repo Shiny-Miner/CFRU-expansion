@@ -61,6 +61,7 @@
 #include "../include/new/read_keys.h"
 #include "../include/new/wild_encounter.h"
 #include "../include/save.h"
+#include "../include/new/wild_encounter_ow.h"
 
 /*
 overworld.c
@@ -1484,6 +1485,9 @@ bool8 TryStartStepCountScript(u16 metatileBehavior)
 		return FALSE;
 
 	gDexNavCooldown = FALSE; //Pokemon can be found with the DexNav again
+	#ifdef OW_WILD_ENCOUNTERS
+	EnsureOWEUpdateTask();
+	#endif
 	UpdateHappinessStepCounter();
 	UpdateJPANStepCounters();
 	#ifdef UNBOUND

@@ -11,6 +11,7 @@
 #include "../../include/constants/event_objects.h"
 #include "../../include/new/follow_me.h"
 #include "../../include/new/movement_action_table.h"
+#include "../../include/new/wild_encounter_ow.h"
 
 #ifdef OW_SHADOWS
 extern void SetEventObjectShadowVisibility(struct EventObject *eventObject, bool8 invisible);
@@ -1521,6 +1522,12 @@ const u8 gInitialMovementTypeFacingDirections2[MOVEMENT_TYPES_COUNT] = {
     [MOVEMENT_TYPE_WALK_SLOWLY_IN_PLACE_LEFT] = DIR_SOUTH,
     [MOVEMENT_TYPE_WALK_SLOWLY_IN_PLACE_RIGHT] = DIR_SOUTH,
     [MOVEMENT_TYPE_FOLLOWING_POKEMON] = DIR_SOUTH,
+    [MOVEMENT_TYPE_WANDER_AROUND_OWE] = DIR_SOUTH,
+    [MOVEMENT_TYPE_CHASE_PLAYER_OWE] = DIR_SOUTH,
+    [MOVEMENT_TYPE_FLEE_PLAYER_OWE] = DIR_SOUTH,
+    [MOVEMENT_TYPE_WATCH_PLAYER_OWE] = DIR_SOUTH,
+    [MOVEMENT_TYPE_APPROACH_PLAYER_OWE] = DIR_SOUTH,
+    [MOVEMENT_TYPE_DESPAWN_OWE] = DIR_SOUTH,
 };
 
 u8 GetEventObjectIdByLocalIdAndMap(u8 localId, u8 mapNum, u8 mapGroupId)
@@ -1541,6 +1548,15 @@ u8 DoJumpAnimStep(struct EventObject *objectEvent, struct Sprite *sprite)
     return UpdateJumpAnim(objectEvent, sprite, DoJumpSpriteMovement);
 }
 
+#ifdef OW_WILD_ENCOUNTERS
+extern void MovementType_OWE_WanderAround(struct Sprite *);
+extern void MovementType_OWE_ChasePlayer(struct Sprite *);
+extern void MovementType_OWE_FleePlayer(struct Sprite *);
+extern void MovementType_OWE_WatchPlayer(struct Sprite *);
+extern void MovementType_OWE_ApproachPlayer(struct Sprite *);
+extern void MovementType_OWE_Despawn(struct Sprite *);
+#endif
+
 void RemoveEventObjectsOutsideView(void)
 {
     u8 i, j;
@@ -1558,7 +1574,13 @@ void RemoveEventObjectsOutsideView(void)
             struct EventObject *objectEvent = &gEventObjects[i];
 
             if (objectEvent->active && !objectEvent->isPlayer && i != GetFollowerObjectId())
+            {
+                #ifdef OW_WILD_ENCOUNTERS
+                if (IsOWEDespawnExempt(objectEvent))
+                    continue;
+                #endif
                 RemoveEventObjectIfOutsideView(objectEvent);
+            }
         }
     }
 }
@@ -2135,6 +2157,10 @@ const u8 *GetInteractedEventObjectScript(struct MapPosition *position, u8 metati
 		else
 			return NULL;
 	}
+    #ifdef OW_WILD_ENCOUNTERS
+    else if (IsOverworldWildEncounter(&gEventObjects[EventObjectId]))
+        return GetOWEInteractionScript(&gEventObjects[EventObjectId]);
+    #endif
     else
         script = GetEventObjectScriptPointerByEventObjectId(EventObjectId);
 
@@ -2472,4 +2498,12 @@ void (*const sMovementTypeCallbacks[MOVEMENT_TYPES_COUNT])(struct Sprite *) =
     [MOVEMENT_TYPE_WALK_SLOWLY_IN_PLACE_LEFT]             = (void*) 0x080632e0 + 1,
     [MOVEMENT_TYPE_WALK_SLOWLY_IN_PLACE_RIGHT]            = (void*) 0x08060020 + 1,
     [MOVEMENT_TYPE_FOLLOWING_POKEMON]                     = MovementType_FollowingPokemon,
+#ifdef OW_WILD_ENCOUNTERS
+    [MOVEMENT_TYPE_WANDER_AROUND_OWE]                     = MovementType_OWE_WanderAround,
+    [MOVEMENT_TYPE_CHASE_PLAYER_OWE]                      = MovementType_OWE_ChasePlayer,
+    [MOVEMENT_TYPE_FLEE_PLAYER_OWE]                       = MovementType_OWE_FleePlayer,
+    [MOVEMENT_TYPE_WATCH_PLAYER_OWE]                      = MovementType_OWE_WatchPlayer,
+    [MOVEMENT_TYPE_APPROACH_PLAYER_OWE]                   = MovementType_OWE_ApproachPlayer,
+    [MOVEMENT_TYPE_DESPAWN_OWE]                           = MovementType_OWE_Despawn,
+#endif
 };

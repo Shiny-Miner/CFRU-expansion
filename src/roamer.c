@@ -91,8 +91,8 @@ static const u8 sRoamerLocations[][NUM_MAPS_IN_SET] =
 
 //This file's functions:
 static void CreateInitialRoamerMon(u16 species, u8 level, bool8 allowedOnLand, bool8 allowedOnWater);
-static bool8 IsRoamerAt(u8 mapGroup, u8 mapNum, u8 id);
-static void CreateRoamerMonInstance(u8 id);
+bool8 IsRoamerAt(u8 mapGroup, u8 mapNum, u8 id);
+void CreateRoamerMonInstance(u8 id);
 
 void ClearRoamersData(void)
 {
@@ -281,14 +281,14 @@ void RoamersMove(void)
 	}
 }
 
-static bool8 IsRoamerAt(u8 mapGroup, u8 mapNum, u8 id)
+bool8 IsRoamerAt(u8 mapGroup, u8 mapNum, u8 id)
 {
 	struct Roamer* roamer = &gRoamers[id];
 
 	return roamer->species != SPECIES_NONE && mapGroup == roamer->location[MAP_GRP] && mapNum == roamer->location[MAP_NUM];
 }
 
-static void CreateRoamerMonInstance(u8 id)
+void CreateRoamerMonInstance(u8 id)
 {
 	struct Pokemon* mon = &gEnemyParty[0];
 	struct Roamer* roamer = &gRoamers[id];

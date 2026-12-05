@@ -1783,3 +1783,59 @@ void ChangeFollowerPalette(void)
     LoadPalette(paletteEntry->data, 0x100 + (16 * gSprites[spriteId].oam.paletteNum), 0x20);
     ApplyGlobalFieldPaletteTint(gSprites[spriteId].oam.paletteNum);
 }
+
+#ifdef OW_WILD_ENCOUNTERS
+bool8 IsEventObjectPaletteShared(struct EventObject* eventObject)
+{
+    u8 i;
+    u8 pal;
+
+    if (eventObject->spriteId >= MAX_SPRITES)
+        return TRUE;
+
+    pal = gSprites[eventObject->spriteId].oam.paletteNum;
+    for (i = 0; i < MAP_OBJECTS_COUNT; ++i)
+    {
+        struct EventObject* other = &gEventObjects[i];
+        if (other != eventObject && other->active && other->spriteId < MAX_SPRITES
+        && gSprites[other->spriteId].oam.paletteNum == pal)
+            return TRUE;
+    }
+
+    return FALSE;
+}
+
+void ApplyShinyPaletteToEventObject(struct EventObject* eventObject, u16 species)
+{
+    u16 paletteTag;
+    const struct SpritePalette* paletteEntry = NULL;
+    u8 spriteId = eventObject->spriteId;
+
+    if (spriteId >= MAX_SPRITES || species >= ARRAY_COUNT(sSpeciesToPaletteTag))
+        return;
+
+    paletteTag = sSpeciesToPaletteTag[species];
+    if (paletteTag == 0x0000)
+        return;
+
+    for (size_t tableIndex = 0; tableIndex < ARRAY_COUNT(sObjectEventSpritePalettesTables) && paletteEntry == NULL; tableIndex++)
+    {
+        const struct SpritePalette* paletteTable = sObjectEventSpritePalettesTables[tableIndex];
+
+        for (int i = 0; paletteTable[i].data != NULL; i++)
+        {
+            if (paletteTable[i].tag == paletteTag)
+            {
+                paletteEntry = &paletteTable[i];
+                break;
+            }
+        }
+    }
+
+    if (paletteEntry == NULL)
+        return;
+
+    LoadPalette(paletteEntry->data, 0x100 + (16 * gSprites[spriteId].oam.paletteNum), 0x20);
+    ApplyGlobalFieldPaletteTint(gSprites[spriteId].oam.paletteNum);
+}
+#endif
