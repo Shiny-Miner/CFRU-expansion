@@ -46,6 +46,7 @@
 #include "../include/new/multi.h"
 #include "../include/new/overworld.h"
 #include "../include/new/party_menu.h"
+#include "../include/new/hm_check.h"
 #include "../include/new/util.h"
 
 /*
@@ -991,14 +992,63 @@ const u8 gFieldMoveBadgeRequirements[FIELD_MOVE_COUNT] =
 
 #endif
 
+static u8 GetFieldMoveIdByMove(u16 move)
+{
+        for (u8 i = 0; i < FIELD_MOVE_COUNT; ++i)
+        {
+                if (gFieldMoves[i] == move)
+                        return i;
+        }
+        return FIELD_MOVE_COUNT;
+}
+
+#ifdef ONLY_CHECK_ITEM_FOR_HM_USAGE
+static bool8 HMRequirementsMet(struct Pokemon* mon, u16 move)
+{
+        #ifdef FLAG_BOUGHT_ADM
+        if (FlagGet(FLAG_BOUGHT_ADM))
+                return TRUE;
+        #endif
+        #ifdef FLAG_SANDBOX_MODE
+        if (FlagGet(FLAG_SANDBOX_MODE))
+                return TRUE;
+        #endif
+        return CheckBagHasItem(GetFieldMoveItem(move), 1) > 0 && CanMonUseFieldMoveWithoutKnowingIt(mon, move);
+}
+#endif
+
+//sPartyMenuInternal->actions only has 8 entries and actions[8] is numActions itself. Summary + 4 field moves + Switch + Item + Nickname +
+//Relearner + Cancel is 10, so a mon with 3-4 field moves used to write past the array and corrupt the menu state (-> wrong/glitchy menu
+//actions, e.g. the nickname prompt). Count what will be appended AFTER the field moves so the field moves can be limited to what fits.
+#define PARTY_MENU_ACTION_SLOTS 8
+
+static u8 CountPartyMenuTailActions(struct Pokemon* mons, u8 slotId)
+{
+        u8 count = 2; //Nickname + Cancel
+
+        if (!ShouldDisablePartyMenuItemsBattleTower())
+        {
+                if (GetMonData(&mons[1], MON_DATA_SPECIES, NULL) != SPECIES_NONE)
+                        ++count; //Switch
+                ++count; //Mail or Item
+        }
+
+        #ifdef FLAG_PARTY_MOVE_RELEARNER
+        if (FlagGet(FLAG_PARTY_MOVE_RELEARNER)
+        && !GetMonData(&mons[slotId], MON_DATA_IS_EGG, NULL)
+        && GetNumberOfRelearnableMoves(&mons[slotId]) != 0)
+                ++count; //Move relearner
+        #else
+        (void) slotId;
+        #endif
+
+        return count;
+}
+
 void SetPartyMonFieldSelectionActions(struct Pokemon *mons, u8 slotId)
 {
         u8 i, j, k;
-        #ifdef ONLY_CHECK_ITEM_FOR_HM_USAGE
-        bool8 knowsFly = FALSE;
-        bool8 knowsDig = FALSE;
-        #endif
-
+        u8 maxFieldMoves;
         sPartyMenuInternal->numActions = 0;
         AppendToList(sPartyMenuInternal->actions, &sPartyMenuInternal->numActions, MENU_SUMMARY);
 
@@ -1010,6 +1060,10 @@ void SetPartyMonFieldSelectionActions(struct Pokemon *mons, u8 slotId)
         #ifdef NO_FIELD_MOVES
         goto SKIP_FIELD_MOVES;
         #endif
+
+        maxFieldMoves = PARTY_MENU_ACTION_SLOTS - 1 - CountPartyMenuTailActions(mons, slotId); //1 = Summary
+        if (maxFieldMoves > MAX_MON_MOVES)
+                maxFieldMoves = MAX_MON_MOVES;
 
         //Add field moves to action list
         for (i = 0, k = 0; i < MAX_MON_MOVES; ++i)
@@ -1024,86 +1078,41 @@ void SetPartyMonFieldSelectionActions(struct Pokemon *mons, u8 slotId)
                                         continue; //Don't allow Rock Climbing until the item is obtained
                                 #endif
 
+                                if (k >= maxFieldMoves)
+                                        continue; //No room left in actions[]
+
                                 AppendToList(sPartyMenuInternal->actions, &sPartyMenuInternal->numActions, j + MENU_FIELD_MOVES);
                                 ++k;
 
-                                #ifdef ONLY_CHECK_ITEM_FOR_HM_USAGE
-                                if (gFieldMoves[j] == MOVE_FLY)
-                                        knowsFly = TRUE; //No point in appending Fly if it is already there
-                                else if (gFieldMoves[j] == MOVE_DIG)
-                                        knowsDig = TRUE;
-                                #ifdef UNBOUND
-                                else if (gFieldMoves[j] == MOVE_CUT)
-                                        knowsCut = TRUE;
-                                #endif
-                                #endif
                         }
                 }
         }
 
-        //Try to give the mon fly
+        //Let mons use ANY field move they don't know, as long as the HM is in the bag and they can learn it / match its type (hm_check.c)
         #ifdef ONLY_CHECK_ITEM_FOR_HM_USAGE
         u16 species = GetMonData(&mons[slotId], MON_DATA_SPECIES2, NULL);
         if (species != SPECIES_NONE && species != SPECIES_EGG)
         {
-                #ifdef UNBOUND
-                if (k < MAX_MON_MOVES && !knowsCut) //Doesn't know 4 field moves
+                for (j = 0; j < GetFieldMoveHMCount() && k < maxFieldMoves; ++j)
                 {
-                        if (GetCurrentRegionMapSectionId() == MAPSEC_GRIM_WOODS
-                        && VarGet(VAR_SQ_WEED_WHACKER) > 0 && VarGet(VAR_SQ_WEED_WHACKER) < 2 //Weed Whacker in progress
-                        #ifndef DEBUG_HMS
-                        && HasBadgeToUseFieldMove(FIELD_MOVE_CUT)
-                        && (FlagGet(FLAG_BOUGHT_ADM) || FlagGet(FLAG_SANDBOX_MODE) ||
-                         (CheckBagHasItem(ITEM_HM01_CUT, 1) > 0 && CanMonLearnTMTutor(&mons[slotId], ITEM_HM01_CUT, 0) == CAN_LEARN_MOVE))
-                        #endif
-                        )
-                        {
-                                AppendToList(sPartyMenuInternal->actions, &sPartyMenuInternal->numActions, MENU_FIELD_MOVES + FIELD_MOVE_CUT);
-                                ++k;
-                        }
-                }
-                #endif
+                        u16 move = GetFieldMoveHMMove(j);
+                        u8 fieldMove = GetFieldMoveIdByMove(move);
 
-                if (k < MAX_MON_MOVES && !knowsFly) //Doesn't know 4 field moves
-                {
-                        if (Overworld_MapTypeAllowsTeleportAndFly(gMapHeader.mapType) //Only add if usable
-                        #ifndef DEBUG_HMS
-                        && HasBadgeToUseFieldMove(FIELD_MOVE_FLY)
-                        && (
-                         #ifdef FLAG_BOUGHT_ADM
-                         FlagGet(FLAG_BOUGHT_ADM) ||
-                         #endif
-                         #ifdef FLAG_SANDBOX_MODE
-                         FlagGet(FLAG_SANDBOX_MODE) ||
-                         #endif
-                         (CheckBagHasItem(ITEM_HM02_FLY, 1) > 0 && CanMonLearnTMTutor(&mons[slotId], ITEM_HM02_FLY, 0) == CAN_LEARN_MOVE))
-                        #endif
-                        )
-                        {
-                                AppendToList(sPartyMenuInternal->actions, &sPartyMenuInternal->numActions, MENU_FIELD_MOVES + FIELD_MOVE_FLY);
-                                ++k;
-                        }
-                }
+                        if (fieldMove >= FIELD_MOVE_COUNT
+                        || MonKnowsMove(&mons[slotId], move)
+                        || !IsFieldMoveUsableHere(move)) //Only offer it when it can actually do something here
+                                continue;
 
-                if (k < MAX_MON_MOVES && !knowsDig) //Doesn't know 4 field moves
-                {
-                        if (CanUseEscapeRopeOnCurrMap() //Only add if usable
                         #ifndef DEBUG_HMS
-                        && HasBadgeToUseFieldMove(FIELD_MOVE_DIG)
-                        && (
-                         #ifdef FLAG_BOUGHT_ADM
-                         FlagGet(FLAG_BOUGHT_ADM) ||
-                         #endif
-                         #ifdef FLAG_SANDBOX_MODE
-                         FlagGet(FLAG_SANDBOX_MODE) ||
-                         #endif
-                         (CheckBagHasItem(ITEM_TM28, 1) > 0 && CanMonLearnTMTutor(&mons[slotId], ITEM_TM28, 0) == CAN_LEARN_MOVE))
+                        if (!HasBadgeToUseFieldMove(fieldMove))
+                                continue;
+
+                        if (!HMRequirementsMet(&mons[slotId], move))
+                                continue;
                         #endif
-                        )
-                        {
-                                AppendToList(sPartyMenuInternal->actions, &sPartyMenuInternal->numActions, MENU_FIELD_MOVES + FIELD_MOVE_DIG);
-                                ++k;
-                        }
+
+                        AppendToList(sPartyMenuInternal->actions, &sPartyMenuInternal->numActions, MENU_FIELD_MOVES + fieldMove);
+                        ++k;
                 }
         }
         #endif

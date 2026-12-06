@@ -56,6 +56,7 @@
 #include "../include/new/util.h"
 #include "../include/new/multi.h"
 #include "../include/new/overworld.h"
+#include "../include/new/hm_check.h"
 #include "../include/new/overworld_data.h"
 #include "../include/new/party_menu.h"
 #include "../include/new/read_keys.h"
@@ -2396,42 +2397,9 @@ bool8 MetatileBehavior_IsRockClimbableWall(u8 behaviour)
 	return behaviour == MB_ROCK_CLIMB_WALL;
 }
 
-u8 PartyHasMonWithFieldMovePotential(u16 move, unusedArg u16 item, u8 surfingType)
+u8 PartyHasMonWithFieldMovePotential(u16 move, u16 item, u8 surfingType)
 {
-	bool8 isSurfing = TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_SURFING);
-
-	if (surfingType == 0
-	|| (surfingType == SHOULDNT_BE_SURFING && !isSurfing)
-	|| (surfingType == SHOULD_BE_SURFING && isSurfing))
-	{
-		#ifdef ONLY_CHECK_ITEM_FOR_HM_USAGE
-		bool8 hasHM = CheckBagHasItem(item, 1) > 0;
-		#endif
-
-		for (u32 i = 0; i < PARTY_SIZE; ++i)
-		{
-			struct Pokemon* mon = &gPlayerParty[i];
-
-			if (GetMonData(mon, MON_DATA_SPECIES, NULL) != SPECIES_NONE
-			&& !GetMonData(mon, MON_DATA_IS_EGG, NULL))
-			{
-				#ifdef ONLY_CHECK_ITEM_FOR_HM_USAGE
-				if (hasHM //Must have HM to prevent softlocks
-				&& (MonKnowsMove(mon, move) || CanMonLearnTMTutor(mon, item, 0) == CAN_LEARN_MOVE))
-					return i;
-				#else
-				if (MonKnowsMove(mon, move))
-					return i;
-				#endif
-			}
-		}
-	}
-
-	#ifdef DEBUG_HMS
-		return 0;
-	#endif
-
-	return PARTY_SIZE;
+	return FindPartyMonForFieldMove(move, item, surfingType); //hm_check.c: knows it > (HM item + can learn / type)
 }
 
 bool8 IsPlayerSurfingNorthOrSouth(void)
@@ -2481,6 +2449,10 @@ const u8* GetInteractedWaterScript(unusedArg u32 unused1, u8 metatileBehavior, u
 	#ifndef UNBOUND
 	if (MetatileBehavior_IsFastCurrent(metatileBehavior))
 	{
+		#ifdef ONLY_CHECK_ITEM_FOR_HM_USAGE
+		item = ITEM_HM03_SURF; //Was never set before this check, so the HM item check always failed here
+		#endif
+
 		if (
 		#ifdef FLAG_BOUGHT_ADM
 		FlagGet(FLAG_BOUGHT_ADM) ||

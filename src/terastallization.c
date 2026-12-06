@@ -458,6 +458,18 @@ static item_t FindTrainerTeraOrb(u16 trainerId)
 	return ITEM_NONE;
 }
 
+//Plain "is any Tera Orb in the bag" check (no battle-type shortcuts). Used by the Pokemon Center heal to recharge the orb.
+bool8 PlayerHasTeraOrbInBag(void)
+{
+	for (u8 i = 0; i < ARRAY_COUNT(sTeraOrbTable); ++i)
+	{
+		if (CheckBagHasItem(sTeraOrbTable[i], 1))
+			return TRUE;
+	}
+
+	return FALSE;
+}
+
 // Check if player has Tera Orb in bag
 static item_t FindPlayerTeraOrb(void)
 {

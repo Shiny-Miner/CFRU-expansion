@@ -103,6 +103,16 @@ void ShowFollowerMessage(const u8* message)
 #define E_THINK FOLLOWER_EMOTE_THINKING
 #define E_HEART FOLLOWER_EMOTE_HEART
 #define E_SAD FOLLOWER_EMOTE_SAD
+#define E_HAPPY FOLLOWER_EMOTE_HAPPY
+#define E_NEUTRAL FOLLOWER_EMOTE_NEUTRAL
+#define E_UPSET FOLLOWER_EMOTE_UPSET
+#define E_ANGRY FOLLOWER_EMOTE_ANGRY
+#define E_PENSIVE FOLLOWER_EMOTE_PENSIVE
+#define E_LOVE FOLLOWER_EMOTE_LOVE
+#define E_SURPRISE FOLLOWER_EMOTE_SURPRISE
+#define E_CURIOUS FOLLOWER_EMOTE_CURIOUS
+#define E_MUSIC FOLLOWER_EMOTE_MUSIC
+#define E_POISONED FOLLOWER_EMOTE_POISONED
 
 static void AddPool(struct TextPool* pools, u8* count, const u8* const* texts, u8 size, u8 emote, u8 emote2, u8 emoteChance)
 {
@@ -187,80 +197,80 @@ static void BuildSituationalPools(struct Pokemon* mon, struct TextPool* pools, u
     if (status & STATUS1_SLEEP)
         ADD_POOL_TWICE(sPool_Asleep, E_X, E_SAD, 100);
     else if (status & STATUS_PSN_ANY)
-        ADD_POOL_TWICE(sPool_Poison, E_X, E_SAD, 100);
+        ADD_POOL_TWICE(sPool_Poison, E_POISONED, E_SAD, 100);
     else if (status & STATUS1_PARALYSIS)
-        ADD_POOL_TWICE(sPool_Paralyzed, E_X, E_SAD, 100);
+        ADD_POOL_TWICE(sPool_Paralyzed, E_UPSET, E_SAD, 100);
     else if (status & STATUS1_BURN)
-        ADD_POOL_TWICE(sPool_Burned, E_X, E_SAD, 100);
+        ADD_POOL_TWICE(sPool_Burned, E_ANGRY, E_SAD, 100);
     else if (status & STATUS1_FREEZE)
-        ADD_POOL_TWICE(sPool_Frozen, E_X, E_SAD, 100);
+        ADD_POOL_TWICE(sPool_Frozen, E_UPSET, E_SAD, 100);
 
     if (hp != 0 && maxHp != 0 && (hp * 100) / maxHp <= LOW_HP_PERCENT)
-        ADD_POOL_TWICE(sPool_LowHp, E_SAD, E_X, 100);
+        ADD_POOL_TWICE(sPool_LowHp, E_SAD, E_UPSET, 100);
 
     if (happiness >= HIGH_HAPPINESS)
-        ADD_POOL_TWICE(sPool_Happy, E_HEART, E_SMILE, 100);
+        ADD_POOL_TWICE(sPool_Happy, E_LOVE, E_HAPPY, 100);
     else if (happiness <= LOW_HAPPINESS)
-        ADD_POOL_TWICE(sPool_Lonely, E_SAD, E_QUESTION, 100);
+        ADD_POOL_TWICE(sPool_Lonely, E_SAD, E_PENSIVE, 100);
 
     switch (gWeatherPtr->currWeather)
     {
         case WEATHER_RAIN_LIGHT:
         case WEATHER_RAIN_MED:
         case WEATHER_RAIN_HEAVY:
-            ADD_POOL(sPool_Rain, E_SMILE, E_QUESTION, 30);
+            ADD_POOL(sPool_Rain, E_HAPPY, E_CURIOUS, 30);
             break;
         case WEATHER_SNOW:
-            ADD_POOL(sPool_Snow, E_SMILE, E_QUESTION, 30);
+            ADD_POOL(sPool_Snow, E_HAPPY, E_SURPRISE, 30);
             break;
         case WEATHER_SANDSTORM:
-            ADD_POOL(sPool_Sand, E_X, E_SAD, 40);
+            ADD_POOL(sPool_Sand, E_ANGRY, E_UPSET, 40);
             break;
         case WEATHER_FOG_1:
         case WEATHER_FOG_2:
         case WEATHER_FOG_3:
-            ADD_POOL(sPool_Fog, E_QUESTION, E_THINK, 60);
+            ADD_POOL(sPool_Fog, E_CURIOUS, E_THINK, 60);
             break;
         case WEATHER_SUNNY:
         case WEATHER_DROUGHT:
             if (IsOnlyDayTime())
-                ADD_POOL(sPool_Sunny, E_SMILE, E_HEART, 30);
+                ADD_POOL(sPool_Sunny, E_HAPPY, E_MUSIC, 30);
             break;
     }
 
     if (IsMorning())
-        ADD_POOL(sPool_Morning, E_SMILE, E_EXCL, 30);
+        ADD_POOL(sPool_Morning, E_HAPPY, E_MUSIC, 30);
     else if (IsEvening())
-        ADD_POOL(sPool_Evening, E_THINK, E_HEART, 25);
+        ADD_POOL(sPool_Evening, E_PENSIVE, E_HEART, 25);
     else if (IsNightTime())
-        ADD_POOL(sPool_Night, E_THINK, E_QUESTION, 25);
+        ADD_POOL(sPool_Night, E_PENSIVE, E_THINK, 25);
     else
-        ADD_POOL(sPool_Day, E_SMILE, E_NONE, 25);
+        ADD_POOL(sPool_Day, E_HAPPY, E_NONE, 25);
 
     switch (gMapHeader.mapType)
     {
         case MAP_TYPE_UNDERGROUND:
-            ADD_POOL(sPool_Cave, E_QUESTION, E_EXCL, 35);
+            ADD_POOL(sPool_Cave, E_CURIOUS, E_SURPRISE, 35);
             break;
         case MAP_TYPE_INDOOR:
-            ADD_POOL(sPool_Indoor, E_QUESTION, E_THINK, 30);
+            ADD_POOL(sPool_Indoor, E_CURIOUS, E_THINK, 30);
             break;
         case MAP_TYPE_TOWN:
         case MAP_TYPE_CITY:
-            ADD_POOL(sPool_Town, E_QUESTION, E_SMILE, 30);
+            ADD_POOL(sPool_Town, E_CURIOUS, E_HAPPY, 30);
             break;
         case MAP_TYPE_ROUTE:
-            ADD_POOL(sPool_Route, E_QUESTION, E_EXCL, 45);
+            ADD_POOL(sPool_Route, E_CURIOUS, E_SURPRISE, 45);
             break;
     }
 
     if (partySize >= 2 && GetRandomPartyBuddy(mon) != NULL)
-        ADD_POOL_TWICE(sPool_Buddy, E_HEART, E_SMILE, 80);
+        ADD_POOL_TWICE(sPool_Buddy, E_HEART, E_HAPPY, 80);
 
     if (partySize == 1)
-        ADD_POOL(sPool_Solo, E_SMILE, E_THINK, 50);
+        ADD_POOL(sPool_Solo, E_NEUTRAL, E_THINK, 50);
     else if (partySize == PARTY_SIZE)
-        ADD_POOL(sPool_FullParty, E_SMILE, E_EXCL, 40);
+        ADD_POOL(sPool_FullParty, E_HAPPY, E_SURPRISE, 40);
 
     if (hasEgg)
         ADD_POOL_TWICE(sPool_EggInParty, E_QUESTION, E_HEART, 70);
@@ -272,7 +282,7 @@ static void BuildSituationalPools(struct Pokemon* mon, struct TextPool* pools, u
     else if (badges < 8)
         ADD_POOL(sPool_BadgesMany, E_EXCL, E_THINK, 35);
     else
-        ADD_POOL(sPool_BadgesAll, E_HEART, E_SMILE, 50);
+        ADD_POOL(sPool_BadgesAll, E_HEART, E_MUSIC, 50);
 
     if (IsMonShiny(mon))
     {

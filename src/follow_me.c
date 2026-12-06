@@ -21,6 +21,7 @@
 #include "../include/new/character_customization.h"
 #include "../include/new/item.h"
 #include "../include/new/follow_me.h"
+#include "../include/new/follower_mon_extras.h"
 #include "../include/new/frontier.h"
 #include "../include/new/util.h"
 #include "../include/new/overworld.h"
@@ -73,6 +74,7 @@ static void SuppressFollowerFacingSync(struct EventObject* player)
 	sPlayerWasMoving = FALSE;
 	sLastSyncedPlayerDir = player->facingDirection;
 }
+static void HideFollowerInternal(bool8 playEffect);
 static void TurnNPCIntoFollower(u8 localId, u8 followerFlags);
 #ifdef ENABLE_FOLLOWER_POKEMON
 static void Task_HandleFollowerTriggerScript(u8 taskId);
@@ -89,7 +91,6 @@ extern u8 EventScript_FollowerMon[];
 
 #define MOVEMENT_INVALID 0xFE
 
-static bool8 sSuppressFollowerSparkle;
 
 bool8 IsFollowerPokemon(void)
 {
@@ -108,8 +109,7 @@ static bool8 FollowerHasRunningFrames(void)
 
 static void TryCreateFollowerSparkle(void)
 {
-	if (!sSuppressFollowerSparkle)
-		CreateSparkleSprite();
+	FollowerMon_PlayEmergeEffect(); //Poke Ball emerge, or the sparkle if FOLLOWER_POKEBALL_EFFECT is off / no room
 }
 
 enum
@@ -177,6 +177,13 @@ const u8* GetFollowerScriptPointer(void)
 
 void HideFollower(void)
 {
+	HideFollowerInternal(TRUE);
+}
+
+//playEffect = FALSE for menus / battles: the screen fades out, a ball hovering over nothing looked wrong
+static void HideFollowerInternal(bool8 playEffect)
+{
+	gFollowerState.locked = 0; //A hide cancels a pending "show after the fade"
 	if (!gFollowerState.inProgress)
 		return;
 
@@ -193,7 +200,8 @@ void HideFollower(void)
 		gFollowerState.createSurfBlob = SURF_BLOB_STATE_NONE; // prevent mistaken respawn
 	}
 
-	CreateSparkleSprite();
+	if (playEffect)
+		FollowerMon_PlayReturnEffect();
 	gEventObjects[GetFollowerMapObjId()].invisible = TRUE;
 #ifdef OW_SHADOWS
 	SetEventObjectShadowVisibility(&gEventObjects[GetFollowerMapObjId()], TRUE);
@@ -202,6 +210,12 @@ void HideFollower(void)
 
 void ShowFollower(void)
 {
+	ShowFollower_Now();
+}
+
+void ShowFollower_Now(void)
+{
+	gFollowerState.locked = 0; //Any pending "show after the fade" request (follower_mon_extras.c) is done now
 	TryCreateFollowerSparkle();
 	ChangeFollowerPalette();
 	gEventObjects[gFollowerState.objId].invisible = FALSE;
@@ -1627,6 +1641,8 @@ void CreateFollowerAvatar(void)
 	if (!gFollowerState.inProgress)
 		return;
 
+	FollowerMon_EnsureEffectsTask();
+
 	player = &gEventObjects[gPlayerAvatar->eventObjectId];
 	if (IsFollowerPokemon())
 	{
@@ -1972,14 +1988,29 @@ void RemoveFollowerBeforeBattle(void)
             FOLLOWER_SAVED_VALID = 1;
         }
 
-        HideFollower(); // handles sparkle/surf blob
+        HideFollowerInternal(FALSE); // handles sparkle/surf blob. No ball effect: the screen is fading out
         gEventObjects[gFollowerState.objId].active = FALSE;
         gFollowerState.inProgress = FALSE;
     }
 }
 
+//Hide the follower (with its Poke Ball effect) and take it out of the world until UpdateAutomaticFollowerMon brings it back.
+//Used when the player leaves the map with Fly / Dig / Teleport and while a Pokemon Center nurse heals the party.
+void FollowMe_RemoveFollowerWithEffect(void)
+{
+	if (gFollowerState.inProgress && IsFollowerPokemon() && gFollowerState.objId < MAP_OBJECTS_COUNT)
+	{
+		FOLLOWER_SAVED_VALID = 0; //No saved tile: it comes back behind the player (after healing / on the new map)
+		HideFollower(); //Plays the ball effect at the follower's position first
+		RemoveEventObject(&gEventObjects[gFollowerState.objId]); //Destroys the sprite too. Only clearing `active` (fine before a map reload) left the
+		                                                         //old sprite on screen as a "garbage follower" after the nurse scene.
+		gFollowerState.inProgress = FALSE;
+	}
+}
+
 void RestoreFollowerAfterBattle(void)
 {
+	FollowerMon_EnsureEffectsTask(); //Must exist when a Fly / Dig / Teleport effect starts right after the menu closes
 	UpdateAutomaticFollowerMon();
 	if (!IsFollowerPokemon())
 		FOLLOWER_SAVED_VALID = 0; //Nothing to restore, don't leave the tile around for a later spawn
@@ -1995,7 +2026,7 @@ void RestoreFollowerAfterBattle(void)
         }
 		FlagClear(FLAG_FOLLOWER_WAS_SURFING);
 		CreateFollowerMonObject();
-		ShowFollower();
+		FollowerMon_ShowAfterFade(); //Stays hidden until the screen has faded in, then pops out (no fade running: shows at once)
 		gEventObjects[gFollowerState.objId].localId = DEFAULT_FOLLOWER_LOCAL_ID;
 		gFollowerState.inProgress = TRUE;
 		gEventObjects[gFollowerState.objId].active = TRUE;
@@ -2013,9 +2044,7 @@ void RestoreFollowerAfterBattle(void)
 
 void RestoreFollowerAfterMenu(void)
 {
-	sSuppressFollowerSparkle = TRUE;
-	RestoreFollowerAfterBattle();
-	sSuppressFollowerSparkle = FALSE;
+	RestoreFollowerAfterBattle(); //The follower pops out of its ball once the screen has faded in
 }
 
 void UpdateAutomaticFollowerMon(void)
@@ -2038,6 +2067,7 @@ void UpdateAutomaticFollowerMon(void)
 	}
 
 	EnsureFollowerTriggerScriptTask();
+	FollowerMon_EnsureEffectsTask();
 	if (MetatileBehavior_IsSurfableWaterOrUnderwater(MapGridGetMetatileBehaviorAt(
 		gEventObjects[gPlayerAvatar->eventObjectId].currentCoords.x,
 		gEventObjects[gPlayerAvatar->eventObjectId].currentCoords.y)))

@@ -324,6 +324,9 @@ Heal your Pokémon
 #org @gText_HealedPCParty
 Your Pokémon's health has been\nfully restored.
 
+#org @gText_TeraOrbRecharged
+Your Tera Orb was recharged!
+
 #org @gText_PCUnavailable
 You can't access the Portable PC\nright now.
 

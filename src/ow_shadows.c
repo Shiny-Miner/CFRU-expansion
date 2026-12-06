@@ -12,6 +12,7 @@
 
 #include "../include/new/character_customization.h"
 #include "../include/new/follow_me.h"
+#include "../include/new/follower_mon_extras.h"
 #include "../include/new/dynamic_ow_pals.h"
 
 #ifdef OW_SHADOWS
@@ -260,6 +261,21 @@ static const u16 sShadowPalette[16] =
 
 static const struct SpritePalette sShadowSpritePalette = {sShadowPalette, OW_SHADOW_PAL_TAG};
 
+//The field move banner (black strips with the Pokemon) sets up its own window / blend registers. A shadow created while it is
+//up used to overwrite BLDCNT / BLDALPHA with the shadow alpha blend, which also alpha blended the Pokemon sprite on the banner
+//(it looked translucent). So the shadow blend is only written when no banner is running, and put back once it is over.
+static bool8 IsFieldMoveBannerActive(void)
+{
+	return FieldEffectActiveListContains(FLDEFF_FIELD_MOVE_SHOW_MON)
+		|| FieldEffectActiveListContains(FLDEFF_FIELD_MOVE_SHOW_MON_INIT);
+}
+
+static void ApplyShadowBlendRegs(void)
+{
+	SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_OBJ | BLDCNT_TGT2_ALL | BLDCNT_EFFECT_BLEND);
+	SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(OW_SHADOW_OPACITY, 16 - OW_SHADOW_OPACITY));
+}
+
 static void ApplyShadowColor(struct EventObject *eventObject)
 {
 	u8 i, j, palSlot;
@@ -285,8 +301,8 @@ static void ApplyShadowColor(struct EventObject *eventObject)
 					PalRefIncreaseCount(palSlot);
 					sprite->oam.paletteNum = palSlot;
 					sprite->oam.objMode = ST_OAM_OBJ_BLEND;
-					SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_OBJ | BLDCNT_TGT2_ALL | BLDCNT_EFFECT_BLEND);
-					SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(OW_SHADOW_OPACITY, 16 - OW_SHADOW_OPACITY));
+					if (!IsFieldMoveBannerActive())
+						ApplyShadowBlendRegs();
 				}
 				return;
 			}
@@ -296,13 +312,23 @@ static void ApplyShadowColor(struct EventObject *eventObject)
 
 void GroundEffect_Shadow(struct EventObject *eventObject, struct Sprite *sprite)
 {
+	u32 savedArgs[8];
 	(void) sprite;
+
+	//gFieldEffectArguments is shared with every field effect. Scripts do `setfieldeffectarg 0 <party slot>` and a few
+	//frames later `dofieldeffect` (Cut, Rock Smash, Strength...). A shadow created in between (this runs every frame
+	//from the weather task) used to overwrite the party slot, so the field move read a garbage Pokemon
+	//-> glitchy nickname / wrong mon. Save and restore the arguments around the shadow effect.
+	CpuCopy32(gFieldEffectArguments, savedArgs, sizeof(savedArgs));
+
 	eventObject->hasShadow = TRUE;
 	gFieldEffectArguments[0] = eventObject->localId;
 	gFieldEffectArguments[1] = eventObject->mapNum;
 	gFieldEffectArguments[2] = eventObject->mapGroup;
 	FieldEffectStart(FLDEFF_SHADOW);
 	ApplyShadowColor(eventObject);
+
+	CpuCopy32(savedArgs, gFieldEffectArguments, sizeof(savedArgs));
 }
 
 //Hook: replaces ROM Task_WeatherMain (renamed: the original symbol lives in BPRE.ld)
@@ -319,14 +345,55 @@ struct WeatherCallbacks
 
 static void HealStaleShadows(void)
 {
-	static u8 sNextObject;
-	struct EventObject *eventObject = &gEventObjects[sNextObject];
+	bool8 anyShadow = FALSE;
 
-	if (++sNextObject >= EVENT_OBJECTS_COUNT)
-		sNextObject = 0;
+	//A `static u8` round-robin counter can't be used here: CFRU's .bss is in ROM, so it never changed and only object 0 was
+	//ever checked. Check every object instead; the sprite search only runs for objects that claim to have a shadow.
+	for (u8 i = 0; i < EVENT_OBJECTS_COUNT; ++i)
+	{
+		struct EventObject *eventObject = &gEventObjects[i];
+		struct Sprite *shadow;
 
-	if (eventObject->active && eventObject->hasShadow && GetEventObjectShadowSprite(eventObject) == NULL)
-		eventObject->hasShadow = FALSE;
+		if (!eventObject->active || !eventObject->hasShadow)
+			continue;
+
+		shadow = GetEventObjectShadowSprite(eventObject);
+		if (shadow == NULL)
+		{
+			eventObject->hasShadow = FALSE; //Stale flag with no sprite behind it
+			continue;
+		}
+
+		anyShadow = TRUE;
+
+		//A shadow follows its object's visibility. The player is made invisible while it walks into a door and the
+		//screen fades out, but its shadow stayed on screen. The shadow comes back by itself when the object does
+		//(shadow->data[7] remembers that it was hidden here, so shadows hidden by other code are left alone).
+		if (eventObject->invisible || gSprites[eventObject->spriteId].invisible)
+		{
+			if (!shadow->invisible)
+			{
+				shadow->invisible = TRUE;
+				shadow->data[7] = 1;
+			}
+		}
+		else if (shadow->data[7])
+		{
+			shadow->invisible = FALSE;
+			shadow->data[7] = 0;
+		}
+	}
+
+	//The shadow blend has the OBJ layer as first target, which also alpha blends NORMAL sprites with whatever is below them. The field
+	//move banner forces its Pokemon sprite to normal object mode and never touches BLDCNT, so with the shadow blend still set the
+	//Pokemon on the black strips was see-through. Switch the blend off while the banner is up and put it back afterwards.
+	if (IsFieldMoveBannerActive())
+	{
+		if (GetGpuReg(REG_OFFSET_BLDCNT) != 0)
+			SetGpuReg(REG_OFFSET_BLDCNT, 0);
+	}
+	else if (anyShadow && GetGpuReg(REG_OFFSET_BLDCNT) == 0)
+		ApplyShadowBlendRegs();
 
 	if (IsFollowerPokemon()
 	&& gFollowerState.objId < EVENT_OBJECTS_COUNT
@@ -338,6 +405,11 @@ void Task_WeatherMainHook(u8 taskId)
 {
 	u8 i;
 	(void) taskId;
+
+	//The weather task is re-created after every map resume (ResumeMap calls ResetTasks, which also destroys the follower effects task).
+	//Tasks created earlier, e.g. in RestoreFollowerAfterBattle, are gone by then, so make sure it exists every frame.
+	if (gFollowerState.inProgress)
+		FollowerMon_EnsureEffectsTask();
 
 	if (gWeatherPtr->currWeather != gWeatherPtr->nextWeather)
 	{

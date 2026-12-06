@@ -357,6 +357,28 @@ enum //These vars need to be one after the other (hence the enum)
 #define SIDEWAY_STAIRS_IMPLEMENTED //Uncomment if you're using Sideway Stairs patch.
 #define ENABLE_FOLLOWER_POKEMON // Comment out to disable the automatic overworld Pokemon follower.
 #define FOLLOWER_TALK_EMOTES //Shows an emote above the follower when you talk to it. Comment out to disable.
+
+/*Follower extras (ported from pokeemerald-expansion) - see src/follower_mon_extras.c*/
+#define FLAG_FOLLOWER_DISABLED 0xA0E //Set a FREE flag here. While it is set, no Pokemon follows the player. Leave commented to disable the feature.
+//#define VAR_FOLLOWER_ALLOWED_SPECIES 0x5160 //Set a FREE var here. If the var is non-zero only party mons of that species can follow.
+//#define VAR_FOLLOWER_ALLOWED_MET_LEVEL 0x5161 //Same idea, but matches the mon's "met level" (use 255 to match level 0 / hatched mons).
+//#define VAR_FOLLOWER_ALLOWED_MET_LOCATION 0x5162 //Same idea, but matches the mon's met location.
+#define FOLLOWER_BOBBING //The follower bobs up and down 1px while walking
+#define FOLLOWER_IDLE_BOBBING //...and gently while standing still. Needs FOLLOWER_BOBBING.
+#define FOLLOWER_WEATHER_FORMS //Cherrim/Castform change form with the overworld weather (needs a sprite for each form, see FOLLOWER_EXTRAS.md)
+#define FOLLOWER_COPY_WILD_MON //A follower that knows Transform / has Imposter or Illusion occasionally copies a wild Pokemon from the current map
+#define FOLLOWER_FIELD_MOVE_SWAP //Cut (trees), Rock Smash and Strength: the follower takes your tile facing the target and you step into its tile; they swap back before you regain control. Needs FOLLOWER_FIELD_MOVE_MON.
+//OPTIONAL debug readout for FOLLOWER_FIELD_MOVE_SWAP: give two FREE EWRAM bytes. (0x203E0CE-0x203E0D3 are now used by the follower's saved tile, see follow_me.h.)
+//Reason the swap refused (see follower_mon_extras.c) / stages it reached. Leave commented to compile the debug code out.
+//#define FOLLOWER_SWAP_DEBUG_REASON (*(vu8*) 0x0)
+//#define FOLLOWER_SWAP_DEBUG_STAGE (*(vu8*) 0x0)
+#define FOLLOWER_BALL_SPARKLE //Mix the sparkle into the Poke Ball effect: sparkle burst over the mon + a small ball at its feet. Comment out for the ball alone.
+#define FOLLOWER_FIELD_MOVE_MON //The Pokemon that uses Cut / Rock Smash / Strength pops out of its ball next to you, faces the target and hops. It goes back when the move is done. Needs FOLLOWER_POKEBALL_EFFECT for the ball.
+#define FOLLOWER_POKEBALL_EFFECT //The follower pops out of / returns to its own Poke Ball (instead of the sparkle). Comment out to keep the sparkle.
+
+/*Field move / HM improvements - see src/hm_check.c*/
+//#define HM_TYPE_FALLBACK //OPTIONAL extra, off by default. With ONLY_CHECK_ITEM_FOR_HM_USAGE: a mon that can't learn the HM may still use it if it has a matching type in gHMTypeAccess (src/hm_check.c)
+
 #define MAX_POKEVIAL_USES 3  // Maximum uses before recharge
 #define VAR_POKEVIAL_USES 0x5155 // Use a free variable ID to track uses
 //#define REMOVE_CRITICAL_HITS //Uncomment this to remove critical hits.

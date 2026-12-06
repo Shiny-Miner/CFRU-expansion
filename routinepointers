@@ -8,6 +8,8 @@ ScrCmd_message 815FB50
 ScrCmd_fadescreenswapbuffers 815FB90
 ScrCmd_hidemappopup 815FC78
 ScrCmd_bufferitemnameplural 815FD04
+ScrCmd_checkattack 815FBA4
+ScrCmd_releaseall 815FB60
 CreateSpriteLoadTable 815fc5c
 WaitForAorBPress 806BA7C
 
@@ -19,6 +21,11 @@ sp07D_CheckTradedPokemon 0815FF54
 sp09E_NicknamePokemon 0815FFD8
 sp156_StartGhostBattle 081602B8
 sp18B_ShowFossilImage 0816038C
+#endif
+
+##Pokemon Center heal (special 0 = HealPlayerParty) also recharges the Tera Orb
+#ifdef FLAG_TERA_BATTLE
+sp000_HealPlayerPartyAndRechargeTeraOrb 0815FD60
 #endif
 
 sp007_PokemonEVContestStatsChecker 0815FD7C

@@ -16,6 +16,7 @@
 #include "../include/window.h"
 #include "../include/field_effect.h"
 #include "../include/new/follower_emotes.h"
+#include "../include/new/follower_mon_extras.h"
 
 
 extern u8 SparkleTiles[];
@@ -30,7 +31,7 @@ static u16 GetFollowerMonSpecies(struct Pokemon *mon)
     if (species == SPECIES_PYROAR && GetMonGender(mon) == MON_FEMALE)
         species = SPECIES_PYROAR_FEMALE;
 
-    return species;
+    return FollowerMon_GetDisplaySpecies(mon, species); //Weather forms / copied wild mon (follower_mon_extras.c)
 }
 
 static const struct OamData sSparkleOamData =
@@ -376,6 +377,19 @@ static bool8 IsSpeciesFollowerBlacklisted(u16 species)
 
 struct Pokemon* GetFollowerPartyMon(void)
 {
+    //A Pokemon that is out to use a field move takes the follower's place (follower_mon_extras.c)
+    struct Pokemon *fieldMoveMon = FollowerMon_GetFieldMoveMon();
+    if (fieldMoveMon != NULL)
+    {
+        u16 fmSpecies = GetMonData(fieldMoveMon, MON_DATA_SPECIES, NULL);
+
+        if (fmSpecies != SPECIES_NONE
+         && !GetMonData(fieldMoveMon, MON_DATA_IS_EGG, NULL)
+         && !IsSpeciesFollowerBlacklisted(fmSpecies)
+         && FollowerMon_IsMonEligible(fieldMoveMon))
+            return fieldMoveMon;
+    }
+
     for (u8 i = 0; i < PARTY_SIZE; ++i)
     {
         struct Pokemon *mon = &gPlayerParty[i];
@@ -384,7 +398,8 @@ struct Pokemon* GetFollowerPartyMon(void)
         if (species != SPECIES_NONE
          && !GetMonData(mon, MON_DATA_IS_EGG, NULL)
          && GetMonData(mon, MON_DATA_HP, NULL) > 0
-         && !IsSpeciesFollowerBlacklisted(species))
+         && !IsSpeciesFollowerBlacklisted(species)
+         && FollowerMon_IsMonEligible(mon)) //Disable flag + allowed species / met level / met location
             return mon;
     }
     return NULL;

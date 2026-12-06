@@ -1220,6 +1220,9 @@ static void StartOWEFieldEffect(enum SpawnDespawnTypeOWE type, s16 x, s16 y, u8 
 {
     u8 effect;
 
+    if (type == OWE_SPAWN_ANIM_SHINY)
+        type = GetOWESpawnDespawnAnimType(x, y);
+
     switch (type)
     {
         case OWE_SPAWN_ANIM_GRASS:
@@ -1231,8 +1234,6 @@ static void StartOWEFieldEffect(enum SpawnDespawnTypeOWE type, s16 x, s16 y, u8 
         case OWE_SPAWN_ANIM_WATER:
             effect = FLDEFF_JUMP_BIG_SPLASH;
             break;
-        case OWE_SPAWN_ANIM_SHINY:
-            type = GetOWESpawnDespawnAnimType(x, y);
         case OWE_SPAWN_ANIM_CAVE:
         default:
             effect = FLDEFF_DUST;
