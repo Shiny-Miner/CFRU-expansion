@@ -2861,14 +2861,18 @@ void TrySetDragonCheer(void)
 
 void TryRevivalBlessing(void)
 {
-	struct Pokemon *party = SIDE(gBankAttacker) == B_SIDE_PLAYER ? gPlayerParty : gEnemyParty;
+	u8 firstMonId, lastMonId;
 	u8 chosen = PARTY_SIZE;
+	struct Pokemon *party = LoadPartyRange(gBankAttacker, &firstMonId, &lastMonId); //Respects multi/link/partner party splits
 
-	for (u8 i = 0; i < PARTY_SIZE; ++i)
+	for (u8 i = firstMonId; i < lastMonId; ++i)
 	{
-		u16 species = GetMonData(&party[i], MON_DATA_SPECIES, NULL);
+		u16 species = GetMonData(&party[i], MON_DATA_SPECIES2, NULL);
+
 		if (species != SPECIES_NONE && species != SPECIES_EGG
-		&& GetMonData(&party[i], MON_DATA_HP, NULL) == 0)
+		&& GetMonData(&party[i], MON_DATA_HP, NULL) == 0
+		&& i != gBattlerPartyIndexes[gBankAttacker]
+		&& (!IS_DOUBLE_BATTLE || i != gBattlerPartyIndexes[PARTNER(gBankAttacker)])) //Don't pick a fainted mon still occupying a field slot
 		{
 			chosen = i;
 			break;
@@ -2882,6 +2886,14 @@ void TryRevivalBlessing(void)
 	}
 
 	u16 hp = MathMax(1, GetMonData(&party[chosen], MON_DATA_MAX_HP, NULL) / 2);
-	SetMonData(&party[chosen], MON_DATA_HP, &hp);
+	SetMonData(&party[chosen], MON_DATA_HP, &hp); //Local copy
+
+	//Tell the controller that owns this party to apply the change too (needed in link battles)
+	u8 backupActiveBattler = gActiveBattler;
+	gActiveBattler = gBankAttacker;
+	EmitSetMonData(0, REQUEST_HP_BATTLE, gBitTable[chosen], 2, &hp);
+	MarkBufferBankForExecution(gActiveBattler);
+	gActiveBattler = backupActiveBattler;
+
 	PREPARE_MON_NICK_BUFFER(gBattleTextBuff1, gBankAttacker, chosen);
 }
