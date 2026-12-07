@@ -30,6 +30,18 @@ const struct WildPokemonHeader gWildMonMorningHeaders[] =
 	}
 };
 
+const struct WildPokemonHeader gWildMonDayHeaders[] =
+{
+	{
+		.mapGroup = 0xFF,
+		.mapNum = 0xFF,
+		.landMonsInfo = NULL,
+		.waterMonsInfo = NULL,
+		.rockSmashMonsInfo = NULL,
+		.fishingMonsInfo = NULL,
+	}
+};
+
 const struct WildPokemonHeader gWildMonEveningHeaders[] =
 {
 	{
