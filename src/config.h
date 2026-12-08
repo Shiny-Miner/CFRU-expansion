@@ -166,6 +166,7 @@ enum //These vars need to be one after the other (hence the enum)
 #define MB_HEADBUTT_TREE 0xA6 //The tile behaviour byte for starting a wild encounter by headbutting a tree
 //#define MB_UNDERGROUND_MINING 0xA7 //the tile behaviour byte for underground mining (CAUTION: Needs you to define your maps in include/constants/maps.h)
 #define MB_LAVA 0xA8 //The Tile behaviour for Lava Surf. (Surfing on Lava using fire type mons)
+// 0xA9 is used by berry tree soil.
 #define MB_PSYCHIC_BARRIER 0xAA //Tile behaviour byte for psychic barriers (pick a free byte)
 #define MB_CLIMBABLE_LADDER 0xAB //Tile behaviour byte for climbable ladders (pick a free byte)
 #define MB_HIDDEN_GROTTO_FOREST 0xAC //Tile behaviour byte for hidden grotto forest (pick a free byte)
@@ -551,3 +552,16 @@ enum //These vars need to be one after the other (hence the enum)
 #define WE_OWE_NO_REPEL_DEXNAV_COLLISION FALSE     //If TRUE, touching an OWE does not start a battle while a repel is active or the DexNav is searching.
 #define OWE_TEST_CYCLE_BEHAVIORS                   //TESTING ONLY (not in the expansion): generated OWEs cycle through all six behaviours by spawn slot. Remove this line to use gOWESpeciesBehaviorId.
 #endif
+/* Berry Trees */
+//Berries are planted on metatiles with behaviour MB_BERRY_TREE_SOIL (0xA9). Comment out any of these to go back to Gen 3 rules.
+#define BERRY_MOISTURE         //Gen 4+: soil dries out over time and berries only grow while it's damp (watering sets it to 100%)
+//#define BERRY_ALWAYS_WATERABLE //Water as often as you like, without any limit (Gen 4 style: dry soil only lowers the yield)
+#define BERRY_WATER_MAX_MOISTURE 75 //Soil can be watered once its moisture has dropped to this percentage or lower. It loses 25% per hour, so 75 = one hour after planting/watering, 50 = two hours, 0 = only when completely dry (Gen 6)
+#define BERRY_MULCH            //Gen 4+: Growth/Damp/Stable/Gooey/Rich/Surprise/Boost/Amaze Mulch can be applied to empty soil
+#define BERRY_WEEDS            //Gen 4+: weeds grow on planted soil and lower the yield until they are pulled
+#define BERRY_PESTS            //Gen 4+: pests appear on plants and lower the yield until they are chased off (wild battle)
+#define BERRY_MUTATIONS        //Gen 4+: neighbouring plots can mix their berries into rare ones (needs 4 adjacent berry plots)
+//#define BERRY_SIX_STAGES       //Plants go through trunk and budding stages too (the time to harvest does not change). The tree sheets have no extra art for them, so trunk looks like "taller" and budding like "flowering"
+//#define BERRY_IMMORTAL       //Plants never die of regrowth
+#define BERRY_MUTATION_CHANCE 25 //Percent chance per neighbouring plot
+#define BERRY_DRAIN_PER_HOUR 25  //Percentage of moisture lost per hour (ORAS rates). Comment out to use each berry's own Gen 4 rate.

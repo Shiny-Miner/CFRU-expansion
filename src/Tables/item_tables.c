@@ -10,6 +10,7 @@
 #include "../../include/new/item_effects.h"
 #include "../../include/new/pickup_items.h"
 #include "../../include/new/item_tables.h"
+#include "../../include/new/berry_tree.h"
 #include "../../include/new/Vanilla_functions.h"
 /*
 item_tables.c
@@ -1916,9 +1917,16 @@ const u32 *const gItemGraphicsTable[ITEMS_COUNT + 1][2] =
 	[ITEM_TATSUGIRINITE] = {gBag_TatsugiriniteTiles, gBag_TatsugirinitePal},
 	[ITEM_GLIMMORANITE] = {gBag_GlimmoraniteTiles, gBag_GlimmoranitePal},
 	[ITEM_MIRROR_HERB] = {gBagItem_Mirror_HerbTiles, gBagItem_Mirror_HerbPal},
-	{gBag_InterrogationTiles, gBag_InterrogationPal}, //Free space 1
+	{gBag_InterrogationTiles, gBag_InterrogationPal}, //ITEM_FREE_SPACE2 (ITEM_FREE_SPACE3 follows)
 	{gBag_InterrogationTiles, gBag_InterrogationPal},
-	{gBag_InterrogationTiles, gBag_InterrogationPal},
+	[ITEM_GROWTH_MULCH] = {gBag_GrowthMulchTiles, gBag_GrowthMulchPal},
+	[ITEM_DAMP_MULCH] = {gBag_DampMulchTiles, gBag_DampMulchPal},
+	[ITEM_STABLE_MULCH] = {gBag_StableMulchTiles, gBag_StableMulchPal},
+	[ITEM_GOOEY_MULCH] = {gBag_GooeyMulchTiles, gBag_GooeyMulchPal},
+	[ITEM_RICH_MULCH] = {gBag_RichMulchTiles, gBag_RichMulchPal},
+	[ITEM_SURPRISE_MULCH] = {gBag_SurpriseMulchTiles, gBag_SurpriseMulchPal},
+	[ITEM_BOOST_MULCH] = {gBag_BoostMulchTiles, gBag_BoostMulchPal},
+	[ITEM_AMAZE_MULCH] = {gBag_AmazeMulchTiles, gBag_AmazeMulchPal},
 };
 
 //With the new bag UI, Mega Stones and Evolution Items have their own pockets (and their own RAM, see item.c)
@@ -6249,8 +6257,8 @@ const struct Item gItemData[] =
 		.importance = 1,
         .unk19 = 0,
 		.pocket = POCKET_KEY_ITEMS,
-		.type = ITEM_USE_BAG_MENU,
-		.fieldUseFunc = FieldUseFunc_OakStopsYou,
+		.type = ITEM_USE_FIELD,
+		.fieldUseFunc = ItemUseOutOfBattle_WailmerPail,
 		.battleUsage = 0,
         .battleUseFunc = NULL,
         .secondaryId = 0
@@ -14478,6 +14486,134 @@ const struct Item gItemData[] =
         .holdEffect = 0,
         .holdEffectParam = 0,
         .description = gText_ItemNone,
+        .importance = 0,
+        .unk19 = 0,
+        .pocket = POCKET_ITEMS,
+        .type = ITEM_USE_BAG_MENU,
+        .fieldUseFunc = FieldUseFunc_OakStopsYou,
+        .battleUsage = 0,
+        .battleUseFunc = NULL,
+        .secondaryId = 0
+    },
+	[ITEM_GROWTH_MULCH] = {
+        .name = {_G, _r, _o, _w, _t, _h, _SPACE, _M, _u, _l, _c, _h, _END},
+        .itemId = ITEM_GROWTH_MULCH,
+        .price = 200,
+        .holdEffect = 0,
+        .holdEffectParam = 0,
+        .description = DESC_GROWTH_MULCH,
+        .importance = 0,
+        .unk19 = 0,
+        .pocket = POCKET_ITEMS,
+        .type = ITEM_USE_BAG_MENU,
+        .fieldUseFunc = FieldUseFunc_OakStopsYou,
+        .battleUsage = 0,
+        .battleUseFunc = NULL,
+        .secondaryId = 0
+    },
+	[ITEM_DAMP_MULCH] = {
+        .name = {_D, _a, _m, _p, _SPACE, _M, _u, _l, _c, _h, _END},
+        .itemId = ITEM_DAMP_MULCH,
+        .price = 200,
+        .holdEffect = 0,
+        .holdEffectParam = 0,
+        .description = DESC_DAMP_MULCH,
+        .importance = 0,
+        .unk19 = 0,
+        .pocket = POCKET_ITEMS,
+        .type = ITEM_USE_BAG_MENU,
+        .fieldUseFunc = FieldUseFunc_OakStopsYou,
+        .battleUsage = 0,
+        .battleUseFunc = NULL,
+        .secondaryId = 0
+    },
+	[ITEM_STABLE_MULCH] = {
+        .name = {_S, _t, _a, _b, _l, _e, _SPACE, _M, _u, _l, _c, _h, _END},
+        .itemId = ITEM_STABLE_MULCH,
+        .price = 200,
+        .holdEffect = 0,
+        .holdEffectParam = 0,
+        .description = DESC_STABLE_MULCH,
+        .importance = 0,
+        .unk19 = 0,
+        .pocket = POCKET_ITEMS,
+        .type = ITEM_USE_BAG_MENU,
+        .fieldUseFunc = FieldUseFunc_OakStopsYou,
+        .battleUsage = 0,
+        .battleUseFunc = NULL,
+        .secondaryId = 0
+    },
+	[ITEM_GOOEY_MULCH] = {
+        .name = {_G, _o, _o, _e, _y, _SPACE, _M, _u, _l, _c, _h, _END},
+        .itemId = ITEM_GOOEY_MULCH,
+        .price = 200,
+        .holdEffect = 0,
+        .holdEffectParam = 0,
+        .description = DESC_GOOEY_MULCH,
+        .importance = 0,
+        .unk19 = 0,
+        .pocket = POCKET_ITEMS,
+        .type = ITEM_USE_BAG_MENU,
+        .fieldUseFunc = FieldUseFunc_OakStopsYou,
+        .battleUsage = 0,
+        .battleUseFunc = NULL,
+        .secondaryId = 0
+    },
+	[ITEM_RICH_MULCH] = {
+        .name = {_R, _i, _c, _h, _SPACE, _M, _u, _l, _c, _h, _END},
+        .itemId = ITEM_RICH_MULCH,
+        .price = 200,
+        .holdEffect = 0,
+        .holdEffectParam = 0,
+        .description = DESC_RICH_MULCH,
+        .importance = 0,
+        .unk19 = 0,
+        .pocket = POCKET_ITEMS,
+        .type = ITEM_USE_BAG_MENU,
+        .fieldUseFunc = FieldUseFunc_OakStopsYou,
+        .battleUsage = 0,
+        .battleUseFunc = NULL,
+        .secondaryId = 0
+    },
+	[ITEM_SURPRISE_MULCH] = {
+        .name = {_S, _u, _r, _p, _r, _PERIOD, _SPACE, _M, _u, _l, _c, _h, _END}, //Surpr. Mulch (item names are limited to 13 characters)
+        .itemId = ITEM_SURPRISE_MULCH,
+        .price = 200,
+        .holdEffect = 0,
+        .holdEffectParam = 0,
+        .description = DESC_SURPRISE_MULCH,
+        .importance = 0,
+        .unk19 = 0,
+        .pocket = POCKET_ITEMS,
+        .type = ITEM_USE_BAG_MENU,
+        .fieldUseFunc = FieldUseFunc_OakStopsYou,
+        .battleUsage = 0,
+        .battleUseFunc = NULL,
+        .secondaryId = 0
+    },
+	[ITEM_BOOST_MULCH] = {
+        .name = {_B, _o, _o, _s, _t, _SPACE, _M, _u, _l, _c, _h, _END},
+        .itemId = ITEM_BOOST_MULCH,
+        .price = 200,
+        .holdEffect = 0,
+        .holdEffectParam = 0,
+        .description = DESC_BOOST_MULCH,
+        .importance = 0,
+        .unk19 = 0,
+        .pocket = POCKET_ITEMS,
+        .type = ITEM_USE_BAG_MENU,
+        .fieldUseFunc = FieldUseFunc_OakStopsYou,
+        .battleUsage = 0,
+        .battleUseFunc = NULL,
+        .secondaryId = 0
+    },
+	[ITEM_AMAZE_MULCH] = {
+        .name = {_A, _m, _a, _z, _e, _SPACE, _M, _u, _l, _c, _h, _END},
+        .itemId = ITEM_AMAZE_MULCH,
+        .price = 200,
+        .holdEffect = 0,
+        .holdEffectParam = 0,
+        .description = DESC_AMAZE_MULCH,
         .importance = 0,
         .unk19 = 0,
         .pocket = POCKET_ITEMS,

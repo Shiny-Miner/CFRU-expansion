@@ -59,18 +59,27 @@ struct BattleEnigmaBerry
     /*0x1A*/ u8 holdEffectParam;
 };
 
+//Berry plot save data (12 bytes). The plot key says where the plot lives: (mapGroup << 24) | (mapNum << 16) | (x << 8) | y,
+//with x and y including the map offset, so a key of 0 means the slot is free. Slots fill SaveBlock2 0xB20-0xF20.
 struct BerryTree
 {
-    u8 berry;
-    u8 stage:7;
-    u8 growthSparkle:1;
-    u16 minutesUntilNextStage;
-    u8 berryYield;
-    u8 regrowthCount:4;
-    u8 watered1:1;
-    u8 watered2:1;
-    u8 watered3:1;
-    u8 watered4:1;
+    u32 plot;
+    u8 berry : 7;
+    u8 weeds : 1;
+    u8 stage : 3;
+    u8 mulch : 4;
+    u8 unused0 : 1;
+    u16 minutesUntilNextStage : 14;
+    u16 mutationA : 2;
+    u8 berryYield : 5;
+    u8 pests : 1;
+    u8 mutationB : 2;
+    u8 regrowthCount : 4;
+    u8 watered : 4;
+    u8 moistureLevel : 7;
+    u8 unused1 : 1;
+    u8 moistureClock : 7;
+    u8 unused2 : 1;
 };
 
 #endif // GUARD_GLOBAL_BERRY_H

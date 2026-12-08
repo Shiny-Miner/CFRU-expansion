@@ -318,3 +318,7 @@ NewBag_GoToBagMenu 8107DC0
 #ifdef REMOVE_OAKS_INTRO
 RivalNameFix 0812EB54
 #endif
+
+##Berry Trees
+#Pointer inside gFldEffScript_BerryTreeGrowthSparkle (callnative)
+FldEff_BerryTreeGrowthSparkle 81D9886

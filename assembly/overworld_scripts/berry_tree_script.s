@@ -5,184 +5,247 @@
 .include "../xse_defines.s"
 .include "../asm_defines.s"
 
-//Every Berry Tree must start with different script like this
-//to goto "EventScript_Plant_Berry_Tree_Start" at the end
-.global EventScript_Plant_Berry_Tree
-EventScript_Plant_Berry_Tree:
-    setvar 0x8000 0x5
-    setvar 0x8001 0x1
-    setvar LASTRESULT 0x1
-    goto EventScript_Plant_Berry_Tree_Start
 
-EventScript_Plant_Berry_Tree_Start:
-    lock
-    copyvar 0x8002 LASTRESULT
-    copyvar 0x8011 0x8002
-    callasm GetTreeData
-    compare 0x8005 0
-    if equal _goto EventScript_Plant_Berry_Tree_NonePlanted
-    compare 0x8005 1
-    if equal _goto EventScript_Plant_Berry_Tree_Fresh
-    compare 0x8005 2
-    if equal _goto EventScript_Plant_Berry_Tree_Sprouting
-    compare 0x8005 3
-    if equal _goto EventScript_Plant_Berry_Tree_Growing
-    compare 0x8005 4
-    if equal _goto EventScript_Plant_Berry_Tree_Blooming
-    callasm CalculateYield
-    buffernumber 0x0 0x800D
-    bufferitem 0x1 0x8008
-    additem 0x8008 0x800D
-    compare LASTRESULT FALSE
-    if equal _goto EventScript_Plant_Berry_Tree_End
-    msgbox gText_Berry_Received MSG_NORMAL
-    setvar 0x8005 0x0
-    setvar 0x8006 0x0
-    setvar 0x8007 0x0
-    setvar 0x8008 0x0
-    setvar 0x8009 0x0
-    setvar 0x800A 0x0
-    setvar 0x800B 0x0
-    callasm SetTreeData
-    msgbox gText_Berry_Returned MSG_NORMAL
-    release
+.equ BERRY_STAGE_SPARKLING, 0xFF
+
+.global EventScript_BerryTreeSoil
+EventScript_BerryTreeSoil:
+    lockall
+    callasm BerryTreeGetData
+    compare 0x8004 BERRY_STAGE_SPARKLING
+    if equal _goto EventScript_BerryTree_Sparkling
+    compare 0x8004 0
+    if equal _goto EventScript_BerryTree_EmptySoil
+    compare 0x8004 5
+    if equal _goto EventScript_BerryTree_FullyGrown
+    compare 0x8004 1
+    if equal _goto EventScript_BerryTree_Stage1
+    compare 0x8004 2
+    if equal _goto EventScript_BerryTree_Stage2
+    compare 0x8004 4
+    if equal _goto EventScript_BerryTree_Stage4
+    goto EventScript_BerryTree_Stage3 //Taller, and the extra trunk and budding stages
+
+EventScript_BerryTree_Sparkling:
+    msgbox gText_BerryTree_Sparkling MSG_NORMAL
+    releaseall
     end
 
-EventScript_Plant_Berry_Tree_NonePlanted:
-    msgbox gText_None_Planted MSG_YESNO
-    compare LASTRESULT 0x0
-    if equal _goto EventScript_Plant_Berry_Tree_End
-    setvar 0x8000 0x4
-    special 0xB1
-    compare 0x800E 0x0
-    if equal _goto EventScript_Plant_Berry_Tree_End
-    compare 0x800E 0x84
-    if lessorequal _goto EventScript_Plant_Berry_Tree_LaughAtPlayer
-    compare 0x800E 0xB0
-    if greaterorequal _goto EventScript_Plant_Berry_Tree_LaughAtPlayer
-    copyvar 0x8008 0x800E
-    bufferitem 0x0 0x8008
-    msgbox gText_Added_Berry MSG_NORMAL
-    setvar 0x8005 0x1
-    setvar 0x8006 0x0
-    setvar 0x8007 0x0
-    copyvar 0x8002 0x8011
-    callasm SetPlantingTime
-    callasm SetTreeData
-    removeitem 0x8008 0x1
-    release
-    end
-
-
-EventScript_Plant_Berry_Tree_Fresh:
-    bufferitem 0x0 0x8008
-    msgbox gText_New_Plant MSG_NORMAL
-    compare 0x8007 0x0
-    if lessorequal _goto EventScript_Plant_Berry_Tree_WaterPlant
-    msgbox gText_Watered_Already MSG_NORMAL
-    release
-    end
-
-
-EventScript_Plant_Berry_Tree_Sprouting:
-    bufferitem 0x0 0x8008
-    msgbox gText_Berry_Sprouted MSG_NORMAL
-    compare 0x8007 0x0
-    if lessorequal _goto EventScript_Plant_Berry_Tree_WaterPlant
-    msgbox gText_Watered_Already MSG_NORMAL
-    release
-    end
-
-
-EventScript_Plant_Berry_Tree_Growing:
-    bufferitem 0x0 0x8008
-    msgbox gText_Berry_Is_Tall MSG_NORMAL
-    compare 0x8007 0x0
-    if lessorequal _goto EventScript_Plant_Berry_Tree_WaterPlant
-    msgbox gText_Watered_Already MSG_NORMAL
-    release
-    end
-
-
-EventScript_Plant_Berry_Tree_Blooming:
-    bufferitem 0x0 0x8008
-    msgbox gText_Berry_Bloom MSG_NORMAL
-    compare 0x8007 0x0
-    if lessorequal _goto EventScript_Plant_Berry_Tree_WaterPlant
-    msgbox gText_Watered_Already MSG_NORMAL
-    release
-    end
-
-EventScript_Plant_Berry_Tree_End:
-    release
-    end
-
-EventScript_Plant_Berry_Tree_LaughAtPlayer:
-    msgbox gText_Berry_WrongItem MSG_NORMAL
-    release
-    end
-
-EventScript_Plant_Berry_Tree_WaterPlant:
-    checkitem ITEM_WAILMER_PAIL 0x1 // Reusable watering key item
+//---------------------------------------- Empty soil ----------------------------------------
+EventScript_BerryTree_EmptySoil:
+    compare 0x8003 0 //Mulch already on the soil
+    if notequal _goto EventScript_BerryTree_EmptySoilPlant
+    callasm BerryTreeHasMulch
     compare LASTRESULT TRUE
-    if lessthan _goto EventScript_Plant_Berry_Tree_End
-    msgbox gText_Berry_Want_Water MSG_YESNO
-    compare LASTRESULT 0x0
-    if equal _goto EventScript_Plant_Berry_Tree_End
-    msgbox gText_Berry_Finished_Watering MSG_NORMAL
-    addvar 0x8006 0x1
-    addvar 0x8007 0x1
-    copyvar LASTRESULT 0x8005
-    callasm SetTreeData
-    release
+    if notequal _goto EventScript_BerryTree_EmptySoilPlant
+    msgbox gText_BerryTree_WantToMulch MSG_YESNO
+    compare LASTRESULT YES
+    if notequal _goto EventScript_BerryTree_EmptySoilPlant
+    fadescreen 0x1
+    callasm BerryTreeChooseMulch
+    waitstate
+    compare 0x800E 0x0
+    if equal _goto EventScript_BerryTree_EmptySoilPlant
+    callasm BerryTreeCheckChosenMulch
+    compare LASTRESULT FALSE
+    if equal _goto EventScript_BerryTree_WrongMulch
+    callasm BerryTreeApplyMulch
+    compare LASTRESULT FALSE
+    if equal _goto EventScript_BerryTree_NoMorePlots
+    removeitem 0x800E 0x1
+    msgbox gText_BerryTree_MulchApplied MSG_NORMAL
+    callasm BerryTreeGetData //Refresh Var8003 (mulch)
+
+EventScript_BerryTree_EmptySoilPlant:
+    callasm BerryTreeHasBerries
+    compare LASTRESULT TRUE
+    if equal _goto EventScript_BerryTree_WantToPlant
+    msgbox gText_BerryTree_SoftSoil MSG_NORMAL
+    releaseall
     end
 
-//Insert this script in every level you have berry trees
-//level script type must be "MAP_SCRIPT_ON_RESUME"
-.global LevelScript_BerryTrees_OnMap
-LevelScript_BerryTrees_OnMap:
-    setvar 0x4011 0x1 // ID of first berry tree on map
-    setvar 0x8003 0x2 // ID of last berry tree on map
-    setvar 0x8004 0x10 // Start of the berry tree OWs event numbers in A-Map
-    goto LevelScript_BerryTrees_OnMap_Main
+EventScript_BerryTree_WrongMulch:
+    msgbox gText_BerryTree_WrongMulch MSG_NORMAL
+    releaseall
+    end
 
-LevelScript_BerryTrees_OnMap_Main:
-    copyvar 0x8002 0x4011
-    callasm GetTreeData
-    callasm SetTreeData
-    compare 0x8005 0x0
-    if equal _goto LevelScript_BerryTrees_OnMap_Nothing
-    compare 0x8005 0x1
-    if equal _goto LevelScript_BerryTrees_OnMap_Sprout
-    compare 0x8005 0x2
-    if equal _goto LevelScript_BerryTrees_OnMap_Growing
-    compare 0x8005 0x3
-    if equal _goto LevelScript_BerryTrees_OnMap_Flowering
-    spritebehave 0x8004 0x4D // Makes the OW hold the VS seeker animation
-    goto LevelScript_BerryTrees_OnMap_Next
+EventScript_BerryTree_NoMorePlots:
+    msgbox gText_BerryTree_NoMorePlots MSG_NORMAL
+    releaseall
+    end
 
-LevelScript_BerryTrees_OnMap_Next:
-    comparevars 0x8003 0x4011 // Checks if the current berry tree ID is the last one on the map
-    if equal _goto LevelScript_BerryTrees_OnMap_Main_Ending
-    addvar 0x4011 0x1
-    addvar 0x8004 0x1
-    goto LevelScript_BerryTrees_OnMap_Main // Loops back to Main
+EventScript_BerryTree_WantToPlant:
+    msgbox gText_BerryTree_WantToPlant MSG_YESNO
+    compare LASTRESULT YES
+    if equal _goto EventScript_BerryTree_ChooseBerry
+    releaseall
+    end
 
-LevelScript_BerryTrees_OnMap_Nothing:
-    movesprite2 0x8004 0xFF 0xFF // Moves the OW far offscreen if there is no growth
-    goto LevelScript_BerryTrees_OnMap_Next
+EventScript_BerryTree_ChooseBerry:
+    fadescreen 0x1
+    callasm BerryTreeChooseBerry
+    waitstate
+    compare 0x800E 0x0
+    if equal _goto EventScript_BerryTree_Cancel
+    callasm BerryTreeCheckChosen
+    compare LASTRESULT FALSE
+    if equal _goto EventScript_BerryTree_WrongItem
+    removeitem 0x800E 0x1
+    callasm BerryTreePlant
+    compare LASTRESULT FALSE
+    if equal _goto EventScript_BerryTree_NoRoomRefund
+    callasm BerryTreeIncrementStats
+    msgbox gText_BerryTree_PlantedOneBerry MSG_NORMAL
+    releaseall
+    end
 
-LevelScript_BerryTrees_OnMap_Sprout:
-    spritebehave 0x8004 0x0 // Makes the OW face down
-    goto LevelScript_BerryTrees_OnMap_Next
+//Can't happen with the berry already removed unless every plot slot is in use: give the berry back
+EventScript_BerryTree_NoRoomRefund:
+    additem 0x800E 0x1
+    goto EventScript_BerryTree_NoMorePlots
 
-LevelScript_BerryTrees_OnMap_Growing:
-    spritebehave 0x8004 0x7 // Makes the OW face up
-    goto LevelScript_BerryTrees_OnMap_Next
+EventScript_BerryTree_WrongItem:
+    msgbox gText_Berry_WrongItem MSG_NORMAL
+    releaseall
+    end
 
-LevelScript_BerryTrees_OnMap_Flowering:
-    spritebehave 0x8004 0x9 // Makes the OW face left
-    goto LevelScript_BerryTrees_OnMap_Next
+EventScript_BerryTree_Cancel:
+    releaseall
+    end
 
-LevelScript_BerryTrees_OnMap_Main_Ending:
+//---------------------------------------- Growing ----------------------------------------
+EventScript_BerryTree_Stage1:
+    msgbox gText_BerryTree_Stage1 MSG_NORMAL
+    goto EventScript_BerryTree_CheckCare
+
+EventScript_BerryTree_Stage2:
+    msgbox gText_BerryTree_Stage2 MSG_NORMAL
+    goto EventScript_BerryTree_CheckCare
+
+EventScript_BerryTree_Stage3:
+    msgbox gText_BerryTree_Stage3 MSG_NORMAL
+    goto EventScript_BerryTree_CheckCare
+
+EventScript_BerryTree_Stage4:
+    callasm BerryTreeGetCareAdverb
+    msgbox gText_BerryTree_Stage4 MSG_NORMAL
+    goto EventScript_BerryTree_CheckCare
+
+EventScript_BerryTree_CheckCare:
+    callasm BerryTreeHasWeeds
+    compare LASTRESULT TRUE
+    if equal _goto EventScript_BerryTree_Weeds
+EventScript_BerryTree_CheckPests:
+    callasm BerryTreeHasPests
+    compare LASTRESULT TRUE
+    if equal _goto EventScript_BerryTree_Pests
+EventScript_BerryTree_WantToWater:
+    checkitem ITEM_WAILMER_PAIL 0x1
+    compare LASTRESULT TRUE
+    if notequal _goto EventScript_BerryTree_DontWater
+    callasm BerryTreeCanWater
+    compare LASTRESULT TRUE
+    if notequal _goto EventScript_BerryTree_AlreadyWatered
+    callasm BerryTreeGetBerryName
+    msgbox gText_BerryTree_WantToWater MSG_YESNO
+    compare LASTRESULT YES
+    if equal _goto EventScript_BerryTree_WaterBerry
+EventScript_BerryTree_DontWater:
+    releaseall
+    end
+
+EventScript_BerryTree_AlreadyWatered:
+    msgbox gText_BerryTree_AlreadyWatered MSG_NORMAL
+    releaseall
+    end
+
+EventScript_BerryTree_WaterBerry:
+    callasm BerryTreeGetBerryName
+    callasm BerryTreeWaterAnim
+    waitstate
+    callasm BerryTreeWater
+    msgbox gText_BerryTree_WateredTheBerry MSG_NORMAL
+    msgbox gText_BerryTree_PlantIsDelighted MSG_NORMAL
+    releaseall
+    end
+
+//Used when the Wailmer Pail is used from the bag while facing a plot
+.global EventScript_BerryTree_ItemUseWailmerPail
+EventScript_BerryTree_ItemUseWailmerPail:
+    lockall
+    callasm BerryTreeGetData
+    compare 0x8004 0
+    if equal _goto EventScript_BerryTree_ItemUseNothingPlanted
+    callasm BerryTreeCanWater
+    compare LASTRESULT TRUE
+    if notequal _goto EventScript_BerryTree_AlreadyWatered
+    goto EventScript_BerryTree_WaterBerry
+
+EventScript_BerryTree_ItemUseNothingPlanted:
+    msgbox gText_BerryTree_WailmerPailNoTree MSG_NORMAL
+    releaseall
+    end
+
+//---------------------------------------- Weeds and pests ----------------------------------------
+EventScript_BerryTree_Weeds:
+    msgbox gText_BerryTree_WantToPullWeeds MSG_YESNO
+    compare LASTRESULT YES
+    if notequal _goto EventScript_BerryTree_CheckPests
+    callasm BerryTreePullWeeds
+    msgbox gText_BerryTree_PulledWeeds MSG_NORMAL
+    goto EventScript_BerryTree_CheckPests
+
+EventScript_BerryTree_Pests:
+    msgbox gText_BerryTree_WantToChasePests MSG_YESNO
+    compare LASTRESULT YES
+    if notequal _goto EventScript_BerryTree_WantToWater
+    callasm BerryTreePrepPestBattle
+    setwildbattle 0x8008 15 0
+    dowildbattle
+    callasm BerryTreeClearPests
+    goto EventScript_BerryTree_WantToWater
+
+//---------------------------------------- Ripe ----------------------------------------
+EventScript_BerryTree_FullyGrown:
+    callasm BerryTreeGetCountString
+    compare LASTRESULT TRUE
+    if equal _goto EventScript_BerryTree_FullyGrownMutation
+    msgbox gText_BerryTree_WantToPick MSG_YESNO
+    compare LASTRESULT YES
+    if equal _goto EventScript_BerryTree_PickBerry
+    msgbox gText_BerryTree_BerryLeftUnpicked MSG_NORMAL
+    releaseall
+    end
+
+EventScript_BerryTree_FullyGrownMutation:
+    msgbox gText_BerryTree_WantToPickMutation MSG_YESNO
+    compare LASTRESULT YES
+    if equal _goto EventScript_BerryTree_PickBerry
+    msgbox gText_BerryTree_BerryLeftUnpicked MSG_NORMAL
+    releaseall
+    end
+
+EventScript_BerryTree_PickBerry:
+    callasm BerryTreePick
+    compare LASTRESULT 0
+    if equal _goto EventScript_BerryTree_PocketFull
+    compare LASTRESULT 2
+    if equal _goto EventScript_BerryTree_PocketFull
+    callasm BerryTreeRemove
+    compare LASTRESULT 3
+    if equal _goto EventScript_BerryTree_PickedMutation
+    msgbox gText_BerryTree_PickedTheBerry MSG_NORMAL
+    msgbox gText_BerryTree_PutAwayBerry MSG_NORMAL
+    releaseall
+    end
+
+EventScript_BerryTree_PickedMutation:
+    msgbox gText_BerryTree_PickedTheBerryMutation MSG_NORMAL
+    msgbox gText_BerryTree_PutAwayBerry MSG_NORMAL
+    releaseall
+    end
+
+EventScript_BerryTree_PocketFull:
+    msgbox gText_BerryTree_PocketFull MSG_NORMAL
+    releaseall
     end

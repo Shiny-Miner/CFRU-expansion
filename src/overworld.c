@@ -48,6 +48,7 @@
 #include "../include/constants/trainer_classes.h"
 
 #include "../include/new/debug_main_menu.h"
+#include "../include/new/berry_tree.h"
 #include "../include/new/dexnav.h"
 #include "../include/new/dynamic_ow_pals.h"
 #include "../include/new/item.h"
@@ -1670,6 +1671,8 @@ void RunOnResumeMapScript(void)
 bool8 TryRunOnFrameMapScript(void)
 {
 	TryUpdateSwarm();
+	BerryTreeUpdateFromClock();
+	BerryPlotsUpdate();
 
 	//if (gQuestLogMode != 3)
 	{
@@ -2243,6 +2246,8 @@ const u8* GetInteractedMetatileScript(unusedArg struct MapPosition* position, u8
 	gSpecialVar_PlayerFacing = direction;
 
 	switch (metatileBehavior) {
+		case MB_BERRY_TREE_SOIL:
+			return EventScript_BerryTreeSoil;
 		case MB_TELEVISION:
 		case MB_BERRY_CRUSH_RECORDS:
 		case MB_BATTLE_RECORDS:

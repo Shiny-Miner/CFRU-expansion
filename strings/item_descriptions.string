@@ -2411,3 +2411,28 @@ A cracked teacup that makes \ncertain Pokémon evolve.
 
 #org @DESC_PORTABLE_PC
 A Portable PC containing useful\noperations related to Pokemon.
+
+#org @DESC_GROWTH_MULCH
+Speeds up Berry\ngrowth, but dries\nthe soil faster.
+
+#org @DESC_DAMP_MULCH
+Causes the soil to\ndry slower, but\nslows Berry growth.
+
+#org @DESC_STABLE_MULCH
+Extends the time\nripened Berries\nremain on plants.
+
+#org @DESC_GOOEY_MULCH
+Ups the times new\nplants grow where\nmature ones withered.
+
+#org @DESC_RICH_MULCH
+A fertilizer for\ngrowing Berries that\nincreases the harvest.
+
+#org @DESC_SURPRISE_MULCH
+A fertilizer for\ngrowing Berries that\ncauses mutations.
+
+#org @DESC_BOOST_MULCH
+Increases the Berry\nharvest that can be\ngrown by watering.
+
+#org @DESC_AMAZE_MULCH
+A fertilizer with the\neffects of Rich, Boost,\nand Surprise Mulch.
+

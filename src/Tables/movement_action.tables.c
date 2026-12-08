@@ -1,4 +1,5 @@
 #include "../defines.h"
+#include "../../include/new/berry_tree.h"
 #include "../../include/global.h"
 #include "../../include/fieldmap.h"
 #include "../../include/metatile_behavior.h"
@@ -2143,6 +2144,9 @@ const u8 *GetInteractedEventObjectScript(struct MapPosition *position, u8 metati
             return NULL;
     }
 
+    if (gEventObjects[EventObjectId].movementType == MOVEMENT_TYPE_BERRY_TREE_GROWTH)
+        return NULL; //Berry plots are interacted with through their soil metatile (MB_BERRY_TREE_SOIL), not the object that draws them
+
     if (InUnionRoom() == TRUE && !EventObjectCheckHeldMovementStatus(&gEventObjects[EventObjectId]))
         return NULL;
 
@@ -2428,7 +2432,7 @@ void (*const sMovementTypeCallbacks[MOVEMENT_TYPES_COUNT])(struct Sprite *) =
     [MOVEMENT_TYPE_FACE_LEFT]                             = (void*) 0x080609d4 + 1,
     [MOVEMENT_TYPE_FACE_RIGHT]                            = (void*) 0x080609d4 + 1,
     [MOVEMENT_TYPE_PLAYER]                                = (void*) 0x0805b3b8 + 1,
-    [MOVEMENT_TYPE_BERRY_TREE_GROWTH]                     = (void*) NULL,
+    [MOVEMENT_TYPE_BERRY_TREE_GROWTH]                     = (void*) MovementType_BerryTreeGrowth,
     [MOVEMENT_TYPE_FACE_DOWN_AND_UP]                      = (void*) 0x08060a74 + 1,
     [MOVEMENT_TYPE_FACE_LEFT_AND_RIGHT]                   = (void*) 0x08060bb4 + 1,
     [MOVEMENT_TYPE_FACE_UP_AND_LEFT]                      = (void*) 0x08060cf4 + 1,

@@ -289,6 +289,9 @@ u8 BerryIdFromItemId(u16 item)
 	if (secondaryId != 0)
 		return secondaryId;
 
+	if (item >= ITEM_OCCA_BERRY && item <= ITEM_MARANGA_BERRY) //Berries added after Gen 3 continue the numbering after Starf
+		return (ITEM_ENIGMA_BERRY_OLD - ITEM_CHERI_BERRY) + (item - ITEM_OCCA_BERRY);
+
 	if (item < ITEM_CHERI_BERRY
 	||  item >= ITEM_ENIGMA_BERRY_OLD)
 		return 255;

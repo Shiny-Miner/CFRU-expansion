@@ -156,7 +156,9 @@ extern u16 gLastUsedBall; //0x203B774
 //extern bool8 gIgnoredDNSPalIndices[32][16] //0x203B830
 //extern struct Roamer gRoamers[10] //0x203BA30
 //Bag (see src/item.c). Block 1: 0x203BB20 - 0x203C750 (780 slots): regular, key, balls, TM/HM, berries - don't go past 0x203C750!
-//Block 2: 0x2024638 - 0x2024D04 (RAM of the removed PC box 25): Mega Stones pocket, then Evolution Items pocket
+//Berry plots: Block 3: 0x2027B00 - 0x20281CC (RAM of the removed PC box 24, 0x6CC bytes): BERRY_TREE_COUNT * 12 bytes (0x600) followed by a 4 byte marker.
+//	This is inside SaveBlock1's frontierRecords area, so it is saved with the game.
+//	Bag Block 2: 0x2024638 - 0x2024D04 (RAM of the removed PC box 25): Mega Stones pocket, then Evolution Items pocket
 
 #define gSelectedOrderFromParty ((u8*) 0x203C750)
 extern bool8 gDontFadeWhite; //0x203C756
