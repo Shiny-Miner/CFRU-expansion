@@ -4582,7 +4582,7 @@ void atkBE_rapidspinfree(void)
 	u8 sideAtk = SIDE(bankAtk);
 	u8 sideDef = SIDE(gBankTarget);
 
-	if (gCurrentMove == MOVE_RAPIDSPIN)
+	if (gCurrentMove == MOVE_RAPIDSPIN || gCurrentMove == MOVE_MORTALSPIN) //Only clears the user's side (not Defog-style)
 	{
 		if (gBattleMons[bankAtk].status2 & STATUS2_WRAPPED)
 		{

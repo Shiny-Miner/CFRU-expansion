@@ -593,7 +593,7 @@ void DebugMenu_GivePokemonFromVar(void)
 	if (slot >= PARTY_SIZE)
 		return;
 
-	CreateMon(&mon, species, 50, 32, TRUE, 0, OT_ID_PLAYER_ID, 0);
+	CreateMon(&mon, species, 50, 32, FALSE, 0, OT_ID_PLAYER_ID, 0);
 	if (VarGet(VAR_8001) == TRUE)
 		ForceMonShiny(&mon);
 	else if (IsMonShiny(&mon))
