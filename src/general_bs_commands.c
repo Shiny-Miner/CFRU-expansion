@@ -178,7 +178,7 @@ void atk02_attackstring(void)
 
 		if (gCurrentMove != MOVE_STRUGGLE && !(gHitMarker & HITMARKER_UNABLE_TO_USE_MOVE))
 		{
-			if (ABILITY(gBankAttacker) == ABILITY_PROTEAN
+			if ((ABILITY(gBankAttacker) == ABILITY_PROTEAN || ABILITY(gBankAttacker) == ABILITY_LIBERO)
 			&& !(gMoveResultFlags & MOVE_RESULT_FAILED)
 			&& !gSpecialMoveFlags[gCurrentMove].gMovesThatCallOtherMoves
 			&& !IsTerastallized(gBankAttacker))

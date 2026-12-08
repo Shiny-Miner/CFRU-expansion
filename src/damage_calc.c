@@ -1204,7 +1204,7 @@ u8 AI_SpecialTypeCalc(u16 move, u8 bankAtk, u8 bankDef)
 	atkType3 = gBattleMons[bankAtk].type3;
 	moveType = GetMoveTypeSpecial(bankAtk, move);
 
-	if (atkAbility == ABILITY_PROTEAN)
+	if (atkAbility == ABILITY_PROTEAN || atkAbility == ABILITY_LIBERO)
 		atkType1 = atkType2 = atkType3 = moveType;
 
 	if (gStatuses3[bankDef] & STATUS3_ILLUSION && gDisableStructs[bankDef].isFirstTurn) //Under illusion and haven't figured it out yet

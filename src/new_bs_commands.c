@@ -1347,7 +1347,7 @@ void atkFF27_tryactivateprotean(void)
 {
 	u8 moveType = gBattleStruct->dynamicMoveType;
 
-	if (ABILITY(gBankAttacker) == ABILITY_PROTEAN
+	if ((ABILITY(gBankAttacker) == ABILITY_PROTEAN || ABILITY(gBankAttacker) == ABILITY_LIBERO)
 	&& !(gMoveResultFlags & MOVE_RESULT_FAILED)
 	&& gCurrentMove != MOVE_STRUGGLE
 	&& !(gHitMarker & HITMARKER_UNABLE_TO_USE_MOVE)
