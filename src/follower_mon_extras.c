@@ -352,23 +352,19 @@ static void Task_FollowerSwap(u8 taskId)
 			{
 				FinishMove(player);
 				FinishMove(follower);
-				StartMove(follower, sSwapFaceAction[task->swTargetDir]);
-				StartMove(player, sSwapFaceAction[task->swFollowerFace]);
-				task->swState = SW_FORWARD_TURN;
-			}
-			break;
-
-		case SW_FORWARD_TURN:
-			if (IsMoveDone(player) && IsMoveDone(follower))
-			{
-				FinishMove(player);
-				FinishMove(follower);
+				EventObjectTurn(follower, task->swTargetDir);
+				EventObjectTurn(player, task->swFollowerFace);
 				task->swState = SW_SWAPPED;
 				SWAP_STAGE(5);
 			}
 			break;
 
 		case SW_SWAPPED:
+			if (follower->facingDirection != task->swTargetDir)
+				EventObjectTurn(follower, task->swTargetDir);
+			if (player->facingDirection != task->swFollowerFace)
+				EventObjectTurn(player, task->swFollowerFace);
+
 			if (task->swBackRequested)
 			{
 				if (player->currentCoords.x != task->swFX || player->currentCoords.y != task->swFY
@@ -389,9 +385,13 @@ static void Task_FollowerSwap(u8 taskId)
 			{
 				FinishMove(player);
 				FinishMove(follower);
-				StartMove(player, sSwapFaceAction[task->swTargetDir]);
-				StartMove(follower, sSwapFaceAction[task->swFollowerFace]);
-				task->swState = SW_BACK_TURN;
+
+				//Both are back on their own tiles: final facing, set directly (see SW_FORWARD_WALK)
+				EventObjectTurn(player, task->swTargetDir);
+				EventObjectTurn(follower, GetSyncedFollowerDirection(player, follower, task->swTargetDir));
+
+				SWAP_STAGE(7);
+				DestroyTask(taskId);
 			}
 			break;
 
