@@ -153,8 +153,8 @@ extern const u8 gDebugMenuText_Digit4[];
 #define DEBUG_INPUT_HEIGHT		10
 #define DEBUG_INPUT_LINE_H		16
 #define DEBUG_INPUT_VALUE_X		52
-#define DEBUG_ICON_X			200
-#define DEBUG_ICON_Y			128
+#define DEBUG_ICON_X			204
+#define DEBUG_ICON_Y			56
 
 #define DEBUG_MAX_ITEMS			16
 #define DEBUG_LABEL_LEN			32
