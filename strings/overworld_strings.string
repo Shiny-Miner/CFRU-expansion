@@ -58,6 +58,12 @@ The repellent's effect wore off!
 #org @gText_FoundMultipleItems
 [PLAYER] found [BUFFER1] [BUFFER2]!
 
+#org @gText_MegaStonePocket
+MEGA STONE POCKET
+
+#org @gText_EvolutionPocket
+EVOLUTION POCKET
+
 #org @gText_ObtainedMultipleItems
 Obtained [BUFFER1] [BUFFER2]!
 

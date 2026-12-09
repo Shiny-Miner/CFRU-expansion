@@ -86,7 +86,7 @@ struct TextPool
 extern const u8 sText_FoundItem[];
 extern struct Pokemon* GetFirstValidPartyMon(void);
 extern struct Pokemon* GetFollowerPartyMon(void);
-extern u32 GetPlayerTrainerId(void);
+extern u32 __attribute__((long_call)) GetPlayerTrainerId(void); //Vanilla function: too far from CFRU code for a normal bl
 
 void ShowFollowerMessage(const u8* message)
 {

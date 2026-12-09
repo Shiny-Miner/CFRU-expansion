@@ -552,15 +552,23 @@ bool8 TerastalEnabled(u8 bank)
          && !(gBattleTypeFlags & BATTLE_TYPE_INGAME_PARTNER))
             return FALSE;
 
+        #ifdef FLAG_TERA_BATTLE
         if (!FlagGet(FLAG_TERA_BATTLE))
             return FALSE;
+        #else
+        return FALSE;
+        #endif
 
         return FindBankTeraOrb(bank) != ITEM_NONE;
     }
 
     // The rest of the code assumes B_SIDE_PLAYER
+    #ifdef FLAG_TERA_BATTLE
     if (!FlagGet(FLAG_TERA_BATTLE))
         return FALSE;
+    #else
+    return FALSE;
+    #endif
 
     if (FindBankTeraOrb(bank) != ITEM_NONE)
         return TRUE;

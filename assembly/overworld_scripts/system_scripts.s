@@ -251,6 +251,31 @@ SystemScript_WaitForFollower:
 .equ SPECIAL_CLEAR_ITEM_SPRITE_AFTER_FIND_OBTAIN, 0xE5
 .equ Systemcript_BufferPocketNameTryFanfare, 0x81A66BC
 .equ SystemScript_NoRoomToPickUpItem, 0x81A682D
+.equ SystemScript_ObtainedItemFanfare, 0x81A6764 @;Vanilla fanfare script called after the pocket name was buffered
+.equ NEW_POCKET_MEGA_STONES, 6 @;POCKET_MEGA_STONES (NEW_BAG_UI_EXPANSION)
+.equ NEW_POCKET_EVO_ITEMS, 7 @;POCKET_EVO_ITEMS (NEW_BAG_UI_EXPANSION)
+
+@Vanilla's pocket name script only knows pockets 1-5 and just ends for the Mega Stone / Evolution pockets, so the item is never picked up and no text shows. Expects the pocket from checkitemtype in LASTRESULT.
+
+SystemScript_BufferPocketNameTryFanfare:
+	compare LASTRESULT NEW_POCKET_MEGA_STONES
+	if equal _goto SystemScript_BufferMegaStonePocket
+	compare LASTRESULT NEW_POCKET_EVO_ITEMS
+	if equal _goto SystemScript_BufferEvoItemsPocket
+	goto Systemcript_BufferPocketNameTryFanfare @;Pockets 1-5: vanilla (its return goes back to our caller)
+
+SystemScript_BufferMegaStonePocket:
+	bufferstring 2 gText_MegaStonePocket
+	goto SystemScript_TryObtainedItemFanfare
+
+SystemScript_BufferEvoItemsPocket:
+	bufferstring 2 gText_EvolutionPocket
+	goto SystemScript_TryObtainedItemFanfare
+
+SystemScript_TryObtainedItemFanfare:
+	compare 0x8007 TRUE
+	if equal _call SystemScript_ObtainedItemFanfare
+	return
 
 SystemScript_FindItem: @Originally at 0x81A67B3
 	lock
@@ -262,7 +287,7 @@ SystemScript_FindItem: @Originally at 0x81A67B3
 	copyvar 0x8007, LASTRESULT
 	bufferitem 1, 0x8000
 	checkitemtype 0x8000
-	call Systemcript_BufferPocketNameTryFanfare
+	call SystemScript_BufferPocketNameTryFanfare
 	compare 0x8007, TRUE
 	if equal _call SystemScript_PickUpItem
 	compare 0x8007, FALSE
@@ -309,9 +334,22 @@ SystemScript_ObtainItem:
 	textcolor BLACK
 	additem 0x8000 0x8001
 	copyvar 0x8007 LASTRESULT
-	call 0x81A6697
+	checkitemtype 0x8000
+	compare LASTRESULT NEW_POCKET_MEGA_STONES
+	if greaterorequal _goto SystemScript_ObtainItemNewPocket
+	call 0x81A6697 @;Pockets 1-5: unchanged vanilla behaviour
+SystemScript_ObtainItemEnd:
 	copyvar 0x8012 0x8013
 	return
+
+SystemScript_ObtainItemNewPocket: @;Mega Stone / Evolution pockets: vanilla would end the script here
+	bufferitem 1 0x8000
+	call SystemScript_BufferPocketNameTryFanfare
+	compare 0x8007 TRUE
+	if equal _call SystemScript_ObtainItemMessage
+	compare 0x8007 FALSE
+	if equal _call SystemScript_NoRoomToPickUpItem
+	goto SystemScript_ObtainItemEnd
 
 .global SystemScript_ObtainItemMessage
 SystemScript_ObtainItemMessage:

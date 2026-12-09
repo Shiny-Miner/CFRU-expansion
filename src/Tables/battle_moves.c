@@ -15000,6 +15000,8 @@ const struct BattleMove gBattleMoves[] =
 		.z_move_power = 0,
 		.z_move_effect = MAX_EFFECT_BYPASS_PROTECT,
 	},
+#endif //Only the Max moves depend on Dynamax; the normal Gen 9 moves below must always be in the table
+
 	//Gen 9 Moves
 	[MOVE_AQUACUTTER] =
     {	
@@ -16104,7 +16106,6 @@ const struct BattleMove gBattleMoves[] =
 		.split = SPLIT_SPECIAL,
 		.z_move_effect = 0
 	}
-#endif
 };
 
 #ifdef DYNAMAX_FEATURE

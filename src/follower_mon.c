@@ -106,7 +106,19 @@ static struct SpriteTemplate sSparkleTemplate =
 static void SpriteCB_Sparkle(struct Sprite *sprite)
 {
     if (sprite->data[0] == 30)
+    {
         DestroySprite(sprite);
+
+        //Free the sheet and palette once the last sparkle is gone, otherwise they leak VRAM on every sparkle
+        for (u32 i = 0; i < MAX_SPRITES; ++i)
+        {
+            if (gSprites[i].inUse && gSprites[i].callback == SpriteCB_Sparkle)
+                return;
+        }
+
+        FreeSpriteTilesByTag(sSparkleTileData.tag);
+        FreeSpritePaletteByTag(sSparklePalData.tag);
+    }
     else
         sprite->data[0]++;
 }
@@ -120,8 +132,10 @@ void CreateSparkleSprite(void)
         s16 posY = followerSprite->pos1.y - 10;
         u8 spriteId;
 
-        LoadSpriteSheet(&sSparkleTileData);
-        LoadSpritePalette(&sSparklePalData);
+        if (GetSpriteTileStartByTag(sSparkleTileData.tag) == 0xFFFF) //Only load the sheet if it's not already in VRAM
+            LoadSpriteSheet(&sSparkleTileData);
+        if (IndexOfSpritePaletteTag(sSparklePalData.tag) == 0xFF)
+            LoadSpritePalette(&sSparklePalData);
         spriteId = CreateSprite(&sSparkleTemplate, posX, posY, 0);
 
         gSprites[spriteId].data[0] = 0;

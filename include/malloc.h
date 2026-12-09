@@ -18,9 +18,9 @@
 
 
 extern u8 gHeap[];
-void *Alloc(u32 size);
+void __attribute__((long_call)) *Alloc(u32 size);
 void __attribute__((long_call)) *AllocZeroed(u32 size);
-void Free(void *pointer);
+void __attribute__((long_call)) Free(void *pointer);
 void __attribute__((long_call)) InitHeap(void *pointer, u32 size);
 
 void __attribute__((long_call)) *AllocZeroed(u32 size);

@@ -1077,4 +1077,17 @@ void ShowQuestMenu(void)
     SetMainCallback2(CB2_QuestMenu);
 }
 
+#else // !SIDEQUEST_MENU
+
+//Scripts that are always assembled (Pallet Town, Quest_menu_test.s) still call these, so they must exist
+void QuestMenu_ScriptCommand(void)
+{
+    Var800D = 0; //Quest state checks report "false"
+}
+
+void ShowQuestMenu(void)
+{
+    EnableBothScriptContexts(); //The script that called this is followed by waitstate, which would hang otherwise
+}
+
 #endif // SIDEQUEST_MENU

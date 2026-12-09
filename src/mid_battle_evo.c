@@ -75,8 +75,30 @@ static void EvoDummyFunc(void)
 {
 }
 
+//Background animation tasks of the vanilla evolution scene (FR 1.0). They are not ended when the scene returns to the battle.
+#define Task_UpdateBgPalette_Vanilla ((TaskFunc) 0x080D0161)
+#define Task_AnimateBg_Vanilla       ((TaskFunc) 0x080D025D)
+
+static void EndEvolutionSceneBgTasks(void)
+{
+    u8 taskId;
+
+    //Otherwise Task_AnimateBg keeps writing the battle BG scroll values and drawlvlupbox waits forever
+    while ((taskId = FindTaskIdByFunc(Task_UpdateBgPalette_Vanilla)) != 0xFF)
+        DestroyTask(taskId);
+
+    while ((taskId = FindTaskIdByFunc(Task_AnimateBg_Vanilla)) != 0xFF)
+        DestroyTask(taskId);
+
+    gBattle_BG1_X = 0;
+    gBattle_BG1_Y = 0;
+    gBattle_BG2_X = 0;
+    gBattle_BG2_Y = 0;
+}
+
 static void CB2_SetUpReshowBattleScreenAfterEvolution(void)
 {
+    EndEvolutionSceneBgTasks();
     gBattleTerrain = gNewBS->midBattleEvolution.savedTerrain;
     memcpy(gBattleCommunication, gNewBS->midBattleEvolution.savedCommunication, sizeof(gBattleCommunication));
     gNewBS->midBattleEvolution.active = FALSE;
