@@ -38,6 +38,7 @@ void PlayerTryEvolution(void);
 static void WaitForEvolutionThenTryAnother(void);
 static void CB2_SetUpReshowBattleScreenAfterEvolution(void);
 static void Task_EvolutionScene(u8 taskId);
+static bool8 TryStartEvolution(u8 partyId, u8 bank);
 static void UpdateEvolvedBattleMon(struct Pokemon *mon);
 static void UpdateEvolvedBattleMoves(struct Pokemon *mon);
 static void CB2_MidBattleEvolutionLoadGraphics(void);
@@ -54,6 +55,8 @@ struct EvoInfo
 };
 
 extern struct EvoInfo *sEvoStructPtr;
+
+#define EVO_NO_BATTLER 0xFF //The evolving Pokemon is on the bench
 
 #define gMonFrontPicTable ((const struct CompressedSpriteSheet*) *((u32*) 0x8000128))
 #define tState              data[0]
@@ -115,9 +118,7 @@ void PlayerTryEvolution(void)
 
     for (position = B_POSITION_PLAYER_LEFT; position <= B_POSITION_PLAYER_RIGHT; position += BIT_FLANK)
     {
-        u8 bank, partyId, taskId;
-        u16 species;
-        struct Pokemon *mon;
+        u8 bank, partyId;
 
         if (position == B_POSITION_PLAYER_RIGHT && !IS_DOUBLE_BATTLE)
             break;
@@ -131,35 +132,78 @@ void PlayerTryEvolution(void)
          || (gNewBS->midBattleEvolution.cancelledParty & gBitTable[partyId]))
             continue;
 
-        mon = &gPlayerParty[partyId];
         // Defer temporary battle forms; keep the level-up bit for later/post-battle.
         if (IS_TRANSFORMED(bank) || IsDynamaxed(bank) || IsTerastallized(bank)
-         || SPECIES(bank) != mon->species || gMonSpritesGfxPtr == NULL)
+         || SPECIES(bank) != gPlayerParty[partyId].species)
             continue;
-        species = GetEvolutionTargetSpecies(mon, EVO_MODE_NORMAL, ITEM_NONE);
-        if (species == SPECIES_NONE || species >= NUM_SPECIES)
-            continue;
-        taskId = CreateTask(Task_BeginBattleEvolutionScene, 0);
-        if (taskId >= NUM_TASKS)
+        if (TryStartEvolution(partyId, bank))
             return;
+    }
 
-        gLeveledUpInBattle &= ~gBitTable[partyId];
-        gNewBS->midBattleEvolution.battler = bank;
-        gNewBS->midBattleEvolution.savedTerrain = gBattleTerrain;
-        memcpy(gNewBS->midBattleEvolution.savedCommunication, gBattleCommunication, sizeof(gBattleCommunication));
-        memcpy(gNewBS->midBattleEvolution.originalMoves, mon->moves, sizeof(mon->moves));
-        gNewBS->midBattleEvolution.active = TRUE;
+    #ifdef MID_BATTLE_EVO_BENCHED
+    {
+        u8 partyId, bank;
+        u8 partySize = (gBattleTypeFlags & BATTLE_TYPE_INGAME_PARTNER) ? PARTY_SIZE / 2 : PARTY_SIZE;
+
+        for (partyId = 0; partyId < partySize; ++partyId)
+        {
+            struct Pokemon *mon = &gPlayerParty[partyId];
+
+            if (!(gLeveledUpInBattle & gBitTable[partyId])
+             || (gNewBS->midBattleEvolution.cancelledParty & gBitTable[partyId])
+             || mon->species == SPECIES_NONE || mon->hp == 0
+             || GetMonData(mon, MON_DATA_IS_EGG, NULL))
+                continue;
+
+            for (bank = 0; bank < gBattlersCount; ++bank) //Active Pokemon were handled above
+            {
+                if (SIDE(bank) == B_SIDE_PLAYER && !(gAbsentBattlerFlags & gBitTable[bank])
+                 && gBattlerPartyIndexes[bank] == partyId)
+                    break;
+            }
+
+            if (bank >= gBattlersCount && TryStartEvolution(partyId, EVO_NO_BATTLER))
+                return;
+        }
+    }
+    #endif
+
+    gBattleMainFunc = HandleTurnActionSelectionState;
+}
+
+// Returns TRUE if the caller must wait (scene started, or no free task yet).
+static bool8 TryStartEvolution(u8 partyId, u8 bank)
+{
+    u8 taskId;
+    u16 species;
+    struct Pokemon *mon = &gPlayerParty[partyId];
+
+    if (gMonSpritesGfxPtr == NULL)
+        return FALSE;
+    species = GetEvolutionTargetSpecies(mon, EVO_MODE_NORMAL, ITEM_NONE);
+    if (species == SPECIES_NONE || species >= NUM_SPECIES)
+        return FALSE;
+    taskId = CreateTask(Task_BeginBattleEvolutionScene, 0);
+    if (taskId >= NUM_TASKS)
+        return TRUE;
+
+    gLeveledUpInBattle &= ~gBitTable[partyId];
+    gNewBS->midBattleEvolution.battler = bank;
+    gNewBS->midBattleEvolution.savedTerrain = gBattleTerrain;
+    memcpy(gNewBS->midBattleEvolution.savedCommunication, gBattleCommunication, sizeof(gBattleCommunication));
+    memcpy(gNewBS->midBattleEvolution.originalMoves, mon->moves, sizeof(mon->moves));
+    gNewBS->midBattleEvolution.active = TRUE;
+    if (bank != EVO_NO_BATTLER)
+    {
         // Recalculation must start from the current HP, not heal battle damage.
         SetMonData(mon, MON_DATA_HP, &gBattleMons[bank].hp);
         SetMonData(mon, MON_DATA_STATUS, &gBattleMons[bank].status1);
-        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
-        gBattleMainFunc = WaitForEvolutionThenTryAnother;
-        gTasks[taskId].tSpeciesToEvolveInto = species;
-        gTasks[taskId].tPartyToEvolve = partyId;
-        return;
     }
-
-    gBattleMainFunc = HandleTurnActionSelectionState;
+    BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
+    gBattleMainFunc = WaitForEvolutionThenTryAnother;
+    gTasks[taskId].tSpeciesToEvolveInto = species;
+    gTasks[taskId].tPartyToEvolve = partyId;
+    return TRUE;
 }
 
 static void WaitForEvolutionThenTryAnother(void)
@@ -708,6 +752,9 @@ static void UpdateEvolvedBattleMon(struct Pokemon *mon)
     u8 bank = gNewBS->midBattleEvolution.battler;
     u16 species = GetMonData(mon, MON_DATA_SPECIES, NULL);
 
+    if (bank == EVO_NO_BATTLER)
+        return;
+
     gBattleMons[bank].species = species;
     RELOAD_BATTLE_STATS(bank, mon);
     if (gBattleTypeFlags & BATTLE_TYPE_CAMOMONS)
@@ -729,6 +776,9 @@ static void UpdateEvolvedBattleMoves(struct Pokemon *mon)
 {
     u8 bank = gNewBS->midBattleEvolution.battler;
     u8 i;
+
+    if (bank == EVO_NO_BATTLER)
+        return;
 
     for (i = 0; i < MAX_MON_MOVES; ++i)
     {

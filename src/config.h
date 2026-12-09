@@ -401,6 +401,7 @@ enum //These vars need to be one after the other (hence the enum)
 #define BW_SUMMARY_SCREEN // Implements the BW summary screen
 //#define NATURE_COLORS_ON_SUMMARY_SCREEN //will implement nature coloured stats and IV ranking in summary (Don't uncomment if you're using BW Summary Screen)
 #define MID_BATTLE_EVO //Comment this line to remove Mid-Battle Evolution.
+#define MID_BATTLE_EVO_BENCHED //Pokemon that leveled up while on the bench also evolve before the next turn. Comment this line to only evolve the active ones.
 //#define SKIP_INTRO_CONTROLS_GUIDE //Uncomment this line to remove the intro constrols guide.
 #define FLAG_SPAWN_INVISIBLE 0xA0A //This feature allows us to spawn the player object as invisible after a warp, which can be useful for cutscenes, etc. Note that the camera will still be centered on the player.
 #define FLAG_PORTABLE_PC 0xA0B //Flag to Enable/Disable Pocket PC.
@@ -420,6 +421,7 @@ enum //These vars need to be one after the other (hence the enum)
 #define OW_SHADOWS // if defined, overworld sprites will have shadows.
 #define OW_SHADOW_OPACITY 8 // Shadow opacity: 0 (invisible) to 16 (opaque).
 #define NEW_BAG_UI_EXPANSION //If defined, will use the new bag UI made by us. It also adds new pockets to bag increasing overall capacity. Highly recommended!
+#define EXP_GAIN_WINDOW //Shows the whole team's Exp. gain in one window instead of one message per Pokemon (src/exp_window.c)
 
 /*===== Extra Features =====*/
 #define ACTUAL_PLA_MOVE_POWERS //Moves like Esper Wing/Splinter use their real Legends: Arceus power

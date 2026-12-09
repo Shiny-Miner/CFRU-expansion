@@ -1,0 +1,10 @@
+//Team Exp. Window (src/exp_window.c)
+
+#org @gText_ExpWindowTitle
+Your Pok\emon gained EXP points!
+
+#org @gText_ExpWindowLevel
+ Lv. 
+
+#org @gText_ExpWindowPlus
++

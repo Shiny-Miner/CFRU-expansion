@@ -1111,6 +1111,9 @@ struct NewBattleStruct
         u8 savedCommunication[BATTLE_COMMUNICATION_ENTRIES_COUNT];
         u16 originalMoves[MAX_MON_MOVES];
     } midBattleEvolution;
+	//Team Exp. window (src/exp_window.c)
+	void* expWindow;
+	bool8 expWindowShown; //The window replaced the Exp. messages for this fainted Pokemon
 };
 
 extern struct NewBattleStruct* gNewBS; //0x203E038

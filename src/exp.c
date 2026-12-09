@@ -13,6 +13,7 @@
 #include "../include/new/dns.h"
 #include "../include/new/dynamax.h"
 #include "../include/new/exp.h"
+#include "../include/new/exp_window.h"
 #include "../include/new/util.h"
 
 /*
@@ -30,6 +31,7 @@ enum
 	GetExp_LevelUp,
 	GetExp_PrepareLoop,
 	GetExp_End,
+	GetExp_Window, //Runs right after GetExp_Start when the team Exp. window is used
 };
 
 enum
@@ -39,6 +41,8 @@ enum
 };
 
 #define BattleScript_LevelUp (u8*) 0x81D89F5
+//Same script, starting at its "handlelearnnewmove": skips the fanfare, the "grew to Lv." message and the stat box
+#define BattleScript_LevelUpOnlyLearnMoves (BattleScript_LevelUp + 13)
 
 extern const u16 gBaseExpBySpecies[];
 extern u8 String_TeamExpGain[];
@@ -55,6 +59,14 @@ static void Task_GiveExpToMon(u8 taskId);
 static void sub_80300F4(u8 taskId);
 static u32 GetExpToLevel(u8 toLevel, u8 growthRate);
 static void MonGainEVs(struct Pokemon *mon, u16 defeatedSpecies);
+static u32 CalculateExpForMon(u8 monId, u8 expGiveType, u8 sentIn);
+static void TryPlayWildVictorySong(void);
+static bool8 ExpWindowWasShown(void);
+static void SaveStatsBeforeLvlUp(u8 monId);
+static bool8 AnotherLevelUpIsComing(struct Pokemon* mon, u32 remainingExp);
+#ifdef EXP_GAIN_WINDOW
+static bool8 TryOpenExpWindow(u8 sentIn);
+#endif
 
 u8 GetBadgeCount() {
 	u8 badgeCount = 0;
@@ -113,7 +125,6 @@ void atk23_getexp(void)
 	u8 holdEffect = gItems[SanitizeItemId(item)].holdEffect;
 	u32 i; // also used as stringId
 	u32 sentIn;
-	u32 viaExpShare = 0, viaSentIn = 0;
 	u32 calculatedExp = 0;
 
 	u16* expGiveType = &gBattleStruct->expValue;
@@ -147,8 +158,35 @@ void atk23_getexp(void)
 			gNewBS->SentInBackup = sentIn;
 			gBattleMoveDamage = 0;
 			*expGiveType = GiveExpBattlePariticpants; //Start with battle participants
+
+			#ifdef EXP_GAIN_WINDOW
+			gNewBS->expWindowShown = FALSE;
+			if (!(gBattleTypeFlags & (BATTLE_TYPE_POKE_DUDE | BATTLE_TYPE_OLD_MAN)))
+				gBattleScripting.expStateTracker = GetExp_Window;
+			#endif
 		}
 		break;
+
+	#ifdef EXP_GAIN_WINDOW
+	case GetExp_Window:
+		if (gNewBS->expWindow == NULL)
+		{
+			if (gBattleExecBuffer) break; //Wait for the previous message
+
+			if (!TryOpenExpWindow(sentIn)) //Nobody gains Exp. or no memory
+			{
+				gBattleScripting.expStateTracker = GetExp_CheckCurrentMonDeserving;
+				break;
+			}
+
+			gNewBS->expWindowShown = TRUE;
+			TryPlayWildVictorySong();
+		}
+
+		if (ExpWindow_Run())
+			gBattleScripting.expStateTracker = GetExp_CheckCurrentMonDeserving;
+		break;
+	#endif
 
 	case GetExp_CheckCurrentMonDeserving: //Check if Current mon deserves EXP
 		if (GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_SPECIES, NULL) == SPECIES_NONE
@@ -197,122 +235,8 @@ void atk23_getexp(void)
 		gBattleScripting.expStateTracker++;
 	__attribute__ ((fallthrough));
 
-	case GetExp_Calculation:	; // calculate experience points to redistribute
-		u32 trainerBonus, tradeBonus, baseExp, eggBoost, defLevel, pokeLevel, passPower, affection, evolutionBoost, divisor;
-
-		for (viaSentIn = 0, i = 0; i < PARTY_SIZE; i++)
-		{
-			if (gPlayerParty[i].species == SPECIES_NONE || gPlayerParty[i].hp == 0)
-				continue;
-
-			if (gBitTable[i] & sentIn)
-				viaSentIn++;
-			#ifdef FLAG_EXP_SHARE //In new gens, you either get bonus for being in, or exp share
-			else if (FlagGet(FLAG_EXP_SHARE))
-				viaExpShare++;
-			#endif
-
-			#ifndef FLAG_EXP_SHARE
-			if (ItemId_GetHoldEffect(gPlayerParty[i].item) == ITEM_EFFECT_EXP_SHARE)
-					viaExpShare++;
-			#endif
-		}
-
-		if (IsAffectedByHardLevelCap(&gPlayerParty[gBattleStruct->expGetterMonId]))
-		{
-			calculatedExp = 1; //Doesn't really gain Exp. if above level cap
-			goto SKIP_EXP_CALC;
-		}
-
-		//Trainer Boost - a
-		trainerBonus = 10;
-		#ifdef TRAINER_EXP_BOOST
-			if (gBattleTypeFlags & BATTLE_TYPE_TRAINER
-			#ifdef UNBOUND
-			&& FlagGet(FLAG_SYS_GAME_CLEAR) //Too OP before game end
-			#endif
-			)
-				trainerBonus = 15;
-		#endif
-
-		//Trade Boost - t
-		tradeBonus = 10;
-		if (IsTradedMon(&gPlayerParty[gBattleStruct->expGetterMonId]))
-			tradeBonus = 15;
-
-		//Base Experience - b
-		#ifdef GEN_7_BASE_EXP_YIELD
-			baseExp = gBaseExpBySpecies[gBattleMons[gBankFainted].species];
-		#else
-			baseExp = gBaseStats[gBattleMons[gBankFainted].species].expYield;
-		#endif
-
-		//Lucky Egg Boost - e
-		eggBoost = 10;
-		if (holdEffect == ITEM_EFFECT_LUCKY_EGG)
-		{
-			eggBoost = 15;
-
-			#ifdef VAR_LUCKY_EGG_LEVEL
-			u16 luckyEggLevel = VarGet(VAR_LUCKY_EGG_LEVEL);
-			if (luckyEggLevel >= 2)
-				eggBoost += (luckyEggLevel - 1) * 5; //Increases by 0.5 for each level above 1
-			#endif
-		}
-
-		//Level of Fainted Mon - L
-		defLevel = gBattleMons[gBankFainted].level;
-
-		//Level of Victorious Mon - Lp
-		pokeLevel = gPlayerParty[gBattleStruct->expGetterMonId].level;
-
-		//Pass Power Bonus - Not implemented
-		passPower = 1;
-
-		//Affection Boost - f
-		affection = 10;
-		if (MonGetsAffectionBoost(&gPlayerParty[gBattleStruct->expGetterMonId]))
-			affection = 12;
-
-		//Evolution Boost - v
-		evolutionBoost = 10;
-		if (CouldHaveEvolvedViaLevelUp(&gPlayerParty[gBattleStruct->expGetterMonId]))
-			evolutionBoost = 12;
-
-		//Exp Share/Num Battlers Divisor
-		#ifndef FLAG_EXP_SHARE
-			#ifdef OLD_EXP_SPLIT
-				if (viaExpShare) // at least one mon is getting exp via exp share
-				{
-					if (holdEffect == ITEM_EFFECT_EXP_SHARE)
-						calculatedExp += ExpCalculator(trainerBonus, tradeBonus, baseExp, eggBoost, defLevel, pokeLevel, passPower, affection, evolutionBoost, 2 * viaExpShare);
-					if (gNewBS->SentInBackup & (1 << gBattleStruct->expGetterMonId))
-						calculatedExp += ExpCalculator(trainerBonus, tradeBonus, baseExp, eggBoost, defLevel, pokeLevel, passPower, affection, evolutionBoost, 2 * viaSentIn);
-					goto SKIP_EXP_CALC;
-				}
-				else //No Pokemon holds Exp Share
-					divisor = viaSentIn;
-			#else
-				divisor = 1;
-			#endif
-		#else //New Exp. Share
-			#ifdef OLD_EXP_SPLIT
-				if (*expGiveType == GiveExpBattlePariticpants) //In battle recieves full EXP / num battlers
-					divisor = viaSentIn;
-				else //Otherwise Exp / 2
-					divisor = 2 * viaSentIn;
-			#else
-				if (*expGiveType == GiveExpBattlePariticpants) //In battle recieves full EXP
-					divisor = 1;
-				else //Otherwise Exp / 2
-					divisor = 2;
-			#endif
-		#endif
-
-		calculatedExp = ExpCalculator(trainerBonus, tradeBonus, baseExp, eggBoost, defLevel, pokeLevel, passPower, affection, evolutionBoost, divisor);
-
-	SKIP_EXP_CALC:
-		calculatedExp = MathMax(1, calculatedExp);
+	case GetExp_Calculation: // calculate experience points to redistribute
+		calculatedExp = CalculateExpForMon(gBattleStruct->expGetterMonId, *expGiveType, sentIn);
 		gBattleMoveDamage = calculatedExp;
 
 		gBattleScripting.expStateTracker++;
@@ -320,27 +244,7 @@ void atk23_getexp(void)
 
 	case GetExp_Distribute: // set exp value to the poke in expgetter_id and print message
 
-		// music change in wild battle after fainting a poke
-		if (!(gBattleTypeFlags & (BATTLE_TYPE_TRAINER | BATTLE_TYPE_POKE_DUDE))
-		&& !gBattleStruct->wildVictorySong)
-		{
-			if ((IS_DOUBLE_BATTLE && (gBattleMons[0].hp || gBattleMons[2].hp) && gBattleMons[1].hp == 0 && gBattleMons[3].hp == 0)
-			|| (!(IS_DOUBLE_BATTLE) && gBattleMons[0].hp && gBattleMons[1].hp == 0))
-			{
-				BattleStopLowHpSound();
-
-				#ifdef UNBOUND
-				if (gBattleTypeFlags & BATTLE_TYPE_SHADOW_WARRIOR)
-					PlayBGM(BGM_VICTORY_PLASMA);
-				else
-				#endif
-				if (!IsRaidBattle()) //Music would be played if the player caught the raid boss
-					PlayBGM(BGM_VICTORY_WILD_POKE); //Wild PKMN Victory
-
-				gBattleStruct->wildVictorySong++;
-				//gAbsentBattlerFlags |= gBitTable[gBankFainted];
-			}
-		}
+		TryPlayWildVictorySong();
 
 		if (gPlayerParty[gBattleStruct->expGetterMonId].hp)
 		{
@@ -383,10 +287,12 @@ void atk23_getexp(void)
 			PREPARE_WORD_NUMBER_BUFFER(gBattleTextBuff3, 10, calculatedExp)
 
 			#ifdef FLAG_EXP_SHARE
-				if (*expGiveType == GiveExpBattlePariticpants) //Don't print the gained exp string unless it participated in battle
+				if (*expGiveType == GiveExpBattlePariticpants //Don't print the gained exp string unless it participated in battle
+				&& !ExpWindowWasShown())
 					PrepareStringBattle(STRINGID_PKMNGAINEDEXP, gBattleStruct->expGetterBank);
 			#else
-				PrepareStringBattle(STRINGID_PKMNGAINEDEXP, gBattleStruct->expGetterBank);
+				if (!ExpWindowWasShown())
+					PrepareStringBattle(STRINGID_PKMNGAINEDEXP, gBattleStruct->expGetterBank);
 			#endif
 			MonGainEVs(&gPlayerParty[gBattleStruct->expGetterMonId], gBattleMons[gBankFainted].species);
 		}
@@ -397,6 +303,9 @@ void atk23_getexp(void)
 			gBattleMoveDamage = 0; // used for exp
 			break;
 		}
+		if (ExpWindowWasShown())
+			SaveStatsBeforeLvlUp(gBattleStruct->expGetterMonId);
+
 		gBattleStruct->sentInPokes >>= 1;
 		gBattleScripting.expStateTracker++;
 	__attribute__ ((fallthrough));
@@ -407,12 +316,8 @@ void atk23_getexp(void)
 		gBattleBufferB[gBattleStruct->expGetterBank][0] = 0;
 		if (gPlayerParty[gBattleStruct->expGetterMonId].hp && gPlayerParty[gBattleStruct->expGetterMonId].level < MAX_LEVEL)
 		{
-			gBattleResources->statsBeforeLvlUp->hp = gPlayerParty[gBattleStruct->expGetterMonId].maxHP;
-			gBattleResources->statsBeforeLvlUp->atk = gPlayerParty[gBattleStruct->expGetterMonId].attack;
-			gBattleResources->statsBeforeLvlUp->def = gPlayerParty[gBattleStruct->expGetterMonId].defense;
-			gBattleResources->statsBeforeLvlUp->spd = gPlayerParty[gBattleStruct->expGetterMonId].speed;
-			gBattleResources->statsBeforeLvlUp->spAtk = gPlayerParty[gBattleStruct->expGetterMonId].spAttack;
-			gBattleResources->statsBeforeLvlUp->spDef = gPlayerParty[gBattleStruct->expGetterMonId].spDefense;
+			if (!ExpWindowWasShown()) //After the window the box is shown once, with the whole gain
+				SaveStatsBeforeLvlUp(gBattleStruct->expGetterMonId);
 
 			gActiveBattler = gBattleStruct->expGetterBank;
 			EmitExpBarUpdate(0, gBattleStruct->expGetterMonId, gBattleMoveDamage);
@@ -445,8 +350,11 @@ void atk23_getexp(void)
 
 			BattleScriptPushCursor();
 			gLeveledUpInBattle |= gBitTable[gBattleStruct->expGetterMonId];
-			gBattlescriptCurrInstr = BattleScript_LevelUp;
 			gBattleMoveDamage = (gBattleBufferB[gActiveBattler][2] | (gBattleBufferB[gActiveBattler][3] << 8) | (gBattleBufferB[gActiveBattler][4] << 0x10) | (gBattleBufferB[gActiveBattler][5] << 0x18));
+			if (ExpWindowWasShown() && AnotherLevelUpIsComing(&gPlayerParty[gBattleStruct->expGetterMonId], gBattleMoveDamage))
+				gBattlescriptCurrInstr = BattleScript_LevelUpOnlyLearnMoves; //Moves of every level are still offered
+			else
+				gBattlescriptCurrInstr = BattleScript_LevelUp;
  			AdjustFriendship(&gPlayerParty[gBattleStruct->expGetterMonId], FRIENDSHIP_EVENT_GROW_LEVEL);
 
 			// update battle mon structure after level up
@@ -511,7 +419,7 @@ void atk23_getexp(void)
 				gBattleMoveDamage = 0;
 				gBattleStruct->sentInPokes = gNewBS->SentInBackup;
 				gBattleScripting.expStateTracker = GetExp_CheckCurrentMonDeserving; // Time for Exp Share loop
-				if (SomeoneOnTeamGetsExpFromExpShare(B_POSITION_PLAYER_LEFT, gNewBS->SentInBackup)) //Still give EVs, but don't print message if no Exp gained
+				if (!ExpWindowWasShown() && SomeoneOnTeamGetsExpFromExpShare(B_POSITION_PLAYER_LEFT, gNewBS->SentInBackup)) //Still give EVs, but don't print message if no Exp gained
 				{
 					gBattleStringLoader = String_TeamExpGain;
 					PrepareStringBattle(0x184, 0);
@@ -528,6 +436,229 @@ void atk23_getexp(void)
 		break;
 	}
 }
+
+static u32 CalculateExpForMon(u8 monId, u8 expGiveType, u8 sentIn)
+{
+	u32 i;
+	u32 viaExpShare = 0, viaSentIn;
+	u32 calculatedExp = 0;
+	struct Pokemon* mon = &gPlayerParty[monId];
+	u8 holdEffect = gItems[SanitizeItemId(mon->item)].holdEffect;
+	u32 trainerBonus, tradeBonus, baseExp, eggBoost, defLevel, pokeLevel, passPower, affection, evolutionBoost, divisor;
+
+	for (viaSentIn = 0, i = 0; i < PARTY_SIZE; i++)
+	{
+		if (gPlayerParty[i].species == SPECIES_NONE || gPlayerParty[i].hp == 0)
+			continue;
+
+		if (gBitTable[i] & sentIn)
+			viaSentIn++;
+		#ifdef FLAG_EXP_SHARE //In new gens, you either get bonus for being in, or exp share
+		else if (FlagGet(FLAG_EXP_SHARE))
+			viaExpShare++;
+		#endif
+
+		#ifndef FLAG_EXP_SHARE
+		if (ItemId_GetHoldEffect(gPlayerParty[i].item) == ITEM_EFFECT_EXP_SHARE)
+				viaExpShare++;
+		#endif
+	}
+
+	if (IsAffectedByHardLevelCap(mon))
+	{
+		calculatedExp = 1; //Doesn't really gain Exp. if above level cap
+		goto SKIP_EXP_CALC;
+	}
+
+	//Trainer Boost - a
+	trainerBonus = 10;
+	#ifdef TRAINER_EXP_BOOST
+		if (gBattleTypeFlags & BATTLE_TYPE_TRAINER
+		#ifdef UNBOUND
+		&& FlagGet(FLAG_SYS_GAME_CLEAR) //Too OP before game end
+		#endif
+		)
+			trainerBonus = 15;
+	#endif
+
+	//Trade Boost - t
+	tradeBonus = 10;
+	if (IsTradedMon(mon))
+		tradeBonus = 15;
+
+	//Base Experience - b
+	#ifdef GEN_7_BASE_EXP_YIELD
+		baseExp = gBaseExpBySpecies[gBattleMons[gBankFainted].species];
+	#else
+		baseExp = gBaseStats[gBattleMons[gBankFainted].species].expYield;
+	#endif
+
+	//Lucky Egg Boost - e
+	eggBoost = 10;
+	if (holdEffect == ITEM_EFFECT_LUCKY_EGG)
+	{
+		eggBoost = 15;
+
+		#ifdef VAR_LUCKY_EGG_LEVEL
+		u16 luckyEggLevel = VarGet(VAR_LUCKY_EGG_LEVEL);
+		if (luckyEggLevel >= 2)
+			eggBoost += (luckyEggLevel - 1) * 5; //Increases by 0.5 for each level above 1
+		#endif
+	}
+
+	//Level of Fainted Mon - L
+	defLevel = gBattleMons[gBankFainted].level;
+
+	//Level of Victorious Mon - Lp
+	pokeLevel = mon->level;
+
+	//Pass Power Bonus - Not implemented
+	passPower = 1;
+
+	//Affection Boost - f
+	affection = 10;
+	if (MonGetsAffectionBoost(mon))
+		affection = 12;
+
+	//Evolution Boost - v
+	evolutionBoost = 10;
+	if (CouldHaveEvolvedViaLevelUp(mon))
+		evolutionBoost = 12;
+
+	//Exp Share/Num Battlers Divisor
+	#ifndef FLAG_EXP_SHARE
+		#ifdef OLD_EXP_SPLIT
+			if (viaExpShare) // at least one mon is getting exp via exp share
+			{
+				if (holdEffect == ITEM_EFFECT_EXP_SHARE)
+					calculatedExp += ExpCalculator(trainerBonus, tradeBonus, baseExp, eggBoost, defLevel, pokeLevel, passPower, affection, evolutionBoost, 2 * viaExpShare);
+				if (gNewBS->SentInBackup & (1 << monId))
+					calculatedExp += ExpCalculator(trainerBonus, tradeBonus, baseExp, eggBoost, defLevel, pokeLevel, passPower, affection, evolutionBoost, 2 * viaSentIn);
+				goto SKIP_EXP_CALC;
+			}
+			else //No Pokemon holds Exp Share
+				divisor = viaSentIn;
+		#else
+			divisor = 1;
+		#endif
+	#else //New Exp. Share
+		#ifdef OLD_EXP_SPLIT
+			if (expGiveType == GiveExpBattlePariticpants) //In battle recieves full EXP / num battlers
+				divisor = viaSentIn;
+			else //Otherwise Exp / 2
+				divisor = 2 * viaSentIn;
+		#else
+			if (expGiveType == GiveExpBattlePariticpants) //In battle recieves full EXP
+				divisor = 1;
+			else //Otherwise Exp / 2
+				divisor = 2;
+		#endif
+	#endif
+
+	calculatedExp = ExpCalculator(trainerBonus, tradeBonus, baseExp, eggBoost, defLevel, pokeLevel, passPower, affection, evolutionBoost, divisor);
+
+	SKIP_EXP_CALC:
+	return MathMax(1, calculatedExp);
+}
+
+static void TryPlayWildVictorySong(void)
+{
+	// music change in wild battle after fainting a poke
+	if (!(gBattleTypeFlags & (BATTLE_TYPE_TRAINER | BATTLE_TYPE_POKE_DUDE))
+	&& !gBattleStruct->wildVictorySong)
+	{
+		if ((IS_DOUBLE_BATTLE && (gBattleMons[0].hp || gBattleMons[2].hp) && gBattleMons[1].hp == 0 && gBattleMons[3].hp == 0)
+		|| (!(IS_DOUBLE_BATTLE) && gBattleMons[0].hp && gBattleMons[1].hp == 0))
+		{
+			BattleStopLowHpSound();
+
+			#ifdef UNBOUND
+			if (gBattleTypeFlags & BATTLE_TYPE_SHADOW_WARRIOR)
+				PlayBGM(BGM_VICTORY_PLASMA);
+			else
+			#endif
+			if (!IsRaidBattle()) //Music would be played if the player caught the raid boss
+				PlayBGM(BGM_VICTORY_WILD_POKE); //Wild PKMN Victory
+
+			gBattleStruct->wildVictorySong++;
+			//gAbsentBattlerFlags |= gBitTable[gBankFainted];
+		}
+	}
+}
+
+static bool8 ExpWindowWasShown(void)
+{
+	#ifdef EXP_GAIN_WINDOW
+	return gNewBS->expWindowShown;
+	#else
+	return FALSE;
+	#endif
+}
+
+#ifdef EXP_GAIN_WINDOW
+//Gathers what each Pokemon is about to get, using the same rules as atk23_getexp
+static bool8 TryOpenExpWindow(u8 sentIn)
+{
+	struct ExpWindowMon mons[PARTY_SIZE];
+	u8 count = 0;
+	u8 partySize = (gBattleTypeFlags & BATTLE_TYPE_INGAME_PARTNER) ? PARTY_SIZE / 2 : PARTY_SIZE;
+	u8 levelCap = 0;
+	bool8 anyGain = FALSE;
+
+	#ifdef FLAG_EXP_SHARE
+	bool8 shareActive = FlagGet(FLAG_EXP_SHARE) && !WasWholeTeamSentIn(B_POSITION_PLAYER_LEFT, sentIn);
+	#endif
+
+	#ifdef FLAG_HARD_LEVEL_CAP
+	if (FlagGet(FLAG_HARD_LEVEL_CAP))
+		levelCap = GetCurrentLevelCap();
+	#endif
+
+	for (u8 i = 0; i < partySize; ++i)
+	{
+		struct Pokemon* mon = &gPlayerParty[i];
+		struct ExpWindowMon* data = &mons[count];
+		u16 species = GetMonData(mon, MON_DATA_SPECIES, NULL);
+
+		if (species == SPECIES_NONE)
+			continue;
+
+		data->species = species;
+		data->isEgg = GetMonData(mon, MON_DATA_IS_EGG, NULL);
+		data->iconSpecies = data->isEgg ? SPECIES_EGG : species;
+		data->fainted = GetMonData(mon, MON_DATA_HP, NULL) == 0;
+		data->level = GetMonData(mon, MON_DATA_LEVEL, NULL);
+		data->exp = GetMonData(mon, MON_DATA_EXP, NULL);
+		data->growthRate = gBaseStats[species].growthRate;
+		data->personality = GetMonData(mon, MON_DATA_PERSONALITY, NULL);
+		data->gain = 0;
+		GetMonData(mon, MON_DATA_NICKNAME, data->nickname);
+		data->nickname[POKEMON_NAME_LENGTH] = EOS;
+
+		if (!data->isEgg && !data->fainted && data->level < MAX_LEVEL)
+		{
+			bool8 participated = (sentIn & gBitTable[i]) != 0;
+
+			#ifdef FLAG_EXP_SHARE
+			if (participated)
+				data->gain = CalculateExpForMon(i, GiveExpBattlePariticpants, sentIn);
+			else if (shareActive)
+				data->gain = CalculateExpForMon(i, GiveExpViaExpShare, sentIn);
+			#else
+			if (participated || ItemId_GetHoldEffect(mon->item) == ITEM_EFFECT_EXP_SHARE)
+				data->gain = CalculateExpForMon(i, GiveExpBattlePariticpants, sentIn);
+			#endif
+		}
+
+		if (data->gain > 0)
+			anyGain = TRUE;
+
+		++count;
+	}
+
+	return anyGain && ExpWindow_Init(mons, count, levelCap);
+}
+#endif
 
 static u32 ExpCalculator(u32 a, u32 t, u32 b, u32 e, u32 L, u32 Lp, u32 p, u32 f, u32 v, u32 s) {
 	u32 calculatedExp;
@@ -705,6 +836,25 @@ void PlayerHandleExpBarUpdate(void)
 	}
 }
 
+static void SaveStatsBeforeLvlUp(u8 monId)
+{
+	gBattleResources->statsBeforeLvlUp->hp = gPlayerParty[monId].maxHP;
+	gBattleResources->statsBeforeLvlUp->atk = gPlayerParty[monId].attack;
+	gBattleResources->statsBeforeLvlUp->def = gPlayerParty[monId].defense;
+	gBattleResources->statsBeforeLvlUp->spd = gPlayerParty[monId].speed;
+	gBattleResources->statsBeforeLvlUp->spAtk = gPlayerParty[monId].spAttack;
+	gBattleResources->statsBeforeLvlUp->spDef = gPlayerParty[monId].spDefense;
+}
+
+static bool8 AnotherLevelUpIsComing(struct Pokemon* mon, u32 remainingExp)
+{
+	u8 level = GetMonData(mon, MON_DATA_LEVEL, NULL);
+	u16 species = GetMonData(mon, MON_DATA_SPECIES, NULL);
+
+	return remainingExp > 0 && level < MAX_LEVEL
+		&& GetMonData(mon, MON_DATA_EXP, NULL) + remainingExp >= GetExpToLevel(level + 1, gBaseStats[species].growthRate);
+}
+
 static void Task_GiveExpToMon(u8 taskId)
 {
 	u8 monId = gTasks[taskId].tExpTask_monId;
@@ -717,7 +867,7 @@ static void Task_GiveExpToMon(u8 taskId)
 	u32 currExp = GetMonData(mon, MON_DATA_EXP, NULL);
 	u32 nextLvlExp = GetExpToLevel(level + 1, gBaseStats[species].growthRate);
 
-	if (IS_DOUBLE_BATTLE || monId != gBattlerPartyIndexes[bank]) //Give exp without moving the expbar.
+	if (IS_DOUBLE_BATTLE || monId != gBattlerPartyIndexes[bank] || ExpWindowWasShown()) //Give exp without moving the expbar.
 	{
 		if (currExp + gainedExp >= nextLvlExp)
 		{
@@ -736,7 +886,9 @@ static void Task_GiveExpToMon(u8 taskId)
 			EmitExpTransferBack(1, RET_VALUE_LEVELED_UP, (u8*) (&gainedExp)); //Used to be EmitTwoReturnValues, but Cmd34 allows for more data transfer
 			gActiveBattler = savedActiveBattler;
 
-			if (IS_DOUBLE_BATTLE && (monId == gBattlerPartyIndexes[bank] || monId == gBattlerPartyIndexes[bank ^ BIT_FLANK]))
+			if (((IS_DOUBLE_BATTLE && (monId == gBattlerPartyIndexes[bank] || monId == gBattlerPartyIndexes[bank ^ BIT_FLANK]))
+			  || (!IS_DOUBLE_BATTLE && monId == gBattlerPartyIndexes[bank])) //Active mon after the Exp. window
+			&& !(ExpWindowWasShown() && AnotherLevelUpIsComing(mon, gainedExp)))
 				gTasks[taskId].func = Task_LaunchLvlUpAnim;
 			else
 				gTasks[taskId].func = DestroyExpTaskAndCompleteOnInactiveTextPrinter;
@@ -745,6 +897,8 @@ static void Task_GiveExpToMon(u8 taskId)
 		{
 			currExp += gainedExp;
 			SetMonData(mon, MON_DATA_EXP, &currExp);
+			if (!IS_DOUBLE_BATTLE && monId == gBattlerPartyIndexes[bank]) //Refresh the bar the window skipped
+				UpdateHealthboxAttribute(gHealthboxSpriteIds[bank], mon, HEALTHBOX_EXP_BAR);
 			gBattlerControllerFuncs[bank] = CompleteOnInactiveTextPrinter;
 			DestroyTask(taskId);
 		}
