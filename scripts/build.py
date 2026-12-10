@@ -578,7 +578,8 @@ def BuildFollowerMonSprites() -> str:
     )
     if rebuild:
         Log('Compiling follower-mon overworld sprites')
-        RunCommand([sys.executable, helper, 'build', binary, assembly, hex(MON_OW_OFFSET)])
+        if subprocess.call([sys.executable, helper, 'build', binary, assembly, hex(MON_OW_OFFSET)]) != 0:
+            sys.exit(1)
         RunCommand([AS] + ASFLAGS + ['-c', assembly, '-o', objectFile])
     with open(offsetFile, 'w') as file:
         file.write(hex(MON_OW_OFFSET) + '\n')

@@ -4,6 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import multiprocessing
+import os
+import pickle
 import re
 import sys
 from pathlib import Path
@@ -268,26 +272,261 @@ def collect_pngs() -> list[tuple[int, int, int, str, Path, Path | None]]:
     return entries
 
 
+FRAMES_PER_SHEET = 6
+FRAME_SIZE_FOR_SHEET = {0xC00: 0x200, 0x3000: 0x800}
+LZ_MIN_MATCH = 3
+LZ_MAX_MATCH = 18
+LZ_MIN_DISTANCE = 2
+LZ_MAX_CANDIDATES = 32
+CACHE_VERSION = 1
+CACHE_FILE_NAME = "follower_frame_cache.pkl"
+COMPRESSED_START_SYMBOL = "gFollowingMonPicCompressedStart"
+COMPRESSED_END_SYMBOL = "gFollowingMonPicCompressedEnd"
+
+
+def lz77_compress(data: bytes) -> bytes:
+    size = len(data)
+    if size == 0 or size >= (1 << 24):
+        raise ValueError("unsupported LZ77 input size")
+
+    seen: dict[bytes, list[int]] = {}
+    best_len = [0] * size
+    best_dist = [0] * size
+    for i in range(size):
+        if i + LZ_MIN_MATCH <= size:
+            key = data[i:i + LZ_MIN_MATCH]
+            candidates = seen.get(key)
+            if candidates:
+                limit = min(LZ_MAX_MATCH, size - i)
+                checked = 0
+                for j in reversed(candidates):
+                    distance = i - j
+                    if distance < LZ_MIN_DISTANCE:
+                        continue
+                    length = LZ_MIN_MATCH
+                    while length < limit and data[j + length] == data[i + length]:
+                        length += 1
+                    if length > best_len[i]:
+                        best_len[i] = length
+                        best_dist[i] = distance
+                        if length == limit:
+                            break
+                    checked += 1
+                    if checked >= LZ_MAX_CANDIDATES:
+                        break
+            seen.setdefault(key, []).append(i)
+
+    INF = 1 << 60
+    cost = [INF] * (size + 1)
+    choice = [None] * (size + 1)
+    cost[0] = 0
+    for i in range(size):
+        base = cost[i]
+        if base + 9 < cost[i + 1]:
+            cost[i + 1] = base + 9
+            choice[i + 1] = (i, 1, 0)
+        longest = best_len[i]
+        if longest >= LZ_MIN_MATCH:
+            for length in range(LZ_MIN_MATCH, longest + 1):
+                if base + 17 < cost[i + length]:
+                    cost[i + length] = base + 17
+                    choice[i + length] = (i, length, best_dist[i])
+
+    steps = []
+    position = size
+    while position > 0:
+        previous, length, distance = choice[position]
+        steps.append((previous, length, distance))
+        position = previous
+    steps.reverse()
+
+    out = bytearray([0x10, size & 0xFF, (size >> 8) & 0xFF, (size >> 16) & 0xFF])
+    for group in range(0, len(steps), 8):
+        flags = 0
+        body = bytearray()
+        for bit, (start, length, distance) in enumerate(steps[group:group + 8]):
+            if length == 1:
+                body.append(data[start])
+            else:
+                flags |= 0x80 >> bit
+                encoded = distance - 1
+                body.append(((length - LZ_MIN_MATCH) << 4) | (encoded >> 8))
+                body.append(encoded & 0xFF)
+        out.append(flags)
+        out += body
+    while len(out) % 4:
+        out.append(0)
+    return bytes(out)
+
+
+def lz77_decompress(blob: bytes) -> bytes:
+    if blob[0] != 0x10:
+        raise ValueError("not an LZ77 stream")
+    size = blob[1] | (blob[2] << 8) | (blob[3] << 16)
+    out = bytearray()
+    position = 4
+    while len(out) < size:
+        flags = blob[position]
+        position += 1
+        for bit in range(8):
+            if len(out) >= size:
+                break
+            if flags & (0x80 >> bit):
+                first, second = blob[position], blob[position + 1]
+                position += 2
+                length = (first >> 4) + LZ_MIN_MATCH
+                distance = (((first & 0xF) << 8) | second) + 1
+                if distance < LZ_MIN_DISTANCE or distance > len(out):
+                    raise ValueError("invalid LZ77 back-reference")
+                for _ in range(length):
+                    out.append(out[-distance])
+            else:
+                out.append(blob[position])
+                position += 1
+    return bytes(out[:size])
+
+
+
+def compress_frame(raw: bytes) -> bytes:
+    packed = lz77_compress(raw)
+    if lz77_decompress(packed) != raw:
+        raise ValueError("LZ77 round-trip check failed")
+    return packed
+
+
+def load_frame_cache(path: Path) -> dict:
+    try:
+        with open(path, "rb") as file:
+            version, cache = pickle.load(file)
+        if version == (CACHE_VERSION, LZ_MAX_CANDIDATES, LZ_MIN_DISTANCE):
+            return cache
+    except Exception:
+        pass
+    return {}
+
+
+def save_frame_cache(path: Path, cache: dict) -> None:
+    try:
+        with open(path, "wb") as file:
+            pickle.dump(((CACHE_VERSION, LZ_MAX_CANDIDATES, LZ_MIN_DISTANCE), cache), file)
+    except OSError:
+        pass
+
+
+def compress_frames(frames: dict[bytes, str], cache_path: Path) -> dict[bytes, bytes]:
+    cache = load_frame_cache(cache_path)
+    keys = {raw: hashlib.sha1(raw).digest() for raw in frames}
+    result: dict[bytes, bytes] = {}
+    missing = []
+    for raw in frames:
+        packed = cache.get(keys[raw])
+        if packed is None:
+            missing.append(raw)
+        else:
+            result[raw] = packed
+    print(f"Follower sprites: {len(frames)} unique frames, {len(result)} cached, "
+          f"{len(missing)} to compress", flush=True)
+    if missing:
+        workers = min(os.cpu_count() or 1, 32)
+        sheets = len({frames[raw] for raw in missing})
+        print(f"Compressing {sheets} sprite sheets using {workers} worker(s)", flush=True)
+        pool = None
+        if workers > 1 and len(missing) > 64:
+            try:
+                pool = multiprocessing.Pool(workers)
+                iterator = pool.imap(compress_frame, missing, chunksize=4)
+            except Exception:
+                pool = None
+        if pool is None:
+            iterator = map(compress_frame, missing)
+        shown = None
+        sheet_number = 0
+        try:
+            for raw, packed in zip(missing, iterator):
+                name = frames[raw]
+                if name != shown:
+                    shown = name
+                    sheet_number += 1
+                    print(f"  [{sheet_number}/{sheets}] {name}", flush=True)
+                result[raw] = packed
+                cache[keys[raw]] = packed
+        finally:
+            if pool is not None:
+                pool.terminate()
+                pool.join()
+        save_frame_cache(cache_path, cache)
+    return result
+
+
 def build(binary_path: Path, asm_path: Path, rom_offset: int) -> None:
     entries = collect_pngs()
     binary_path.parent.mkdir(parents=True, exist_ok=True)
-    chunks = []
-    for _, span, image_size, _, path, padding_path in entries:
-        chunk = image_to_slot(path, image_size)
-        if padding_path is not None:
-            chunk += padding_path.read_bytes()
-        if len(chunk) != span:
-            raise ValueError(f"{path.name}: compiled data does not match manifest span")
-        chunks.append(chunk)
-    binary_path.write_bytes(b"".join(chunks))
+
+    sheet_frames: list[tuple[str, str, list[bytes]]] = []
+    unique_frames: dict[bytes, str] = {}
+    for _, _, image_size, symbol, path, _ in entries:
+        sheet = image_to_slot(path, image_size)
+        frame_size = FRAME_SIZE_FOR_SHEET[image_size]
+        if len(sheet) != frame_size * FRAMES_PER_SHEET:
+            raise ValueError(f"{path.name}: expected {FRAMES_PER_SHEET} frames of {frame_size:#x} bytes")
+        frames = [sheet[i * frame_size:(i + 1) * frame_size] for i in range(FRAMES_PER_SHEET)]
+        for raw in frames:
+            unique_frames.setdefault(raw, path.name)
+        sheet_frames.append((symbol, path.name, frames))
+    compressed = compress_frames(unique_frames, binary_path.parent / CACHE_FILE_NAME)
+
+    packed_frames: dict[bytes, int] = {}
+    packed_list: list[bytes] = []
+    raw_frames: dict[bytes, int] = {}
+    raw_list: list[bytes] = []
+    frame_refs: list[tuple[str, bool, int]] = []
+    raw_total = 0
+    frames_total = 0
+    for symbol, _, frames in sheet_frames:
+        for frame, raw in enumerate(frames):
+            packed = compressed[raw]
+            if len(packed) < len(raw):
+                index = packed_frames.get(packed)
+                if index is None:
+                    index = packed_frames[packed] = len(packed_list)
+                    packed_list.append(packed)
+                frame_refs.append((f"{symbol}_F{frame}", True, index))
+            else:
+                index = raw_frames.get(raw)
+                if index is None:
+                    index = raw_frames[raw] = len(raw_list)
+                    raw_list.append(raw)
+                frame_refs.append((f"{symbol}_F{frame}", False, index))
+            raw_total += len(raw)
+            frames_total += 1
+
+    packed_offsets = []
+    next_offset = 0
+    for blob in packed_list:
+        packed_offsets.append(next_offset)
+        next_offset += len(blob)
+    compressed_end = next_offset
+    raw_offsets = []
+    for blob in raw_list:
+        raw_offsets.append(next_offset)
+        next_offset += len(blob)
+    binary_path.write_bytes(b"".join(packed_list) + b"".join(raw_list))
 
     lines = [".section .rodata", ".align 2"]
-    for offset, _, _, symbol, _, _ in entries:
+    lines.extend((f".global {COMPRESSED_START_SYMBOL}",
+                  f".set {COMPRESSED_START_SYMBOL}, {0x08000000 + rom_offset:#010x}",
+                  f".global {COMPRESSED_END_SYMBOL}",
+                  f".set {COMPRESSED_END_SYMBOL}, {0x08000000 + rom_offset + compressed_end:#010x}"))
+    for symbol, is_compressed, index in frame_refs:
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", symbol):
             raise ValueError(f"invalid symbol derived from sprite filename: {symbol}")
+        offset = packed_offsets[index] if is_compressed else raw_offsets[index]
         lines.extend((f".global {symbol}", f".set {symbol}, {0x08000000 + rom_offset + offset:#010x}"))
     asm_path.write_text("\n".join(lines) + "\n", encoding="ascii")
-    print(f"Built {len(entries)} follower-mon sprite sheets ({binary_path.stat().st_size} bytes)")
+    blobs = packed_list + raw_list
+    print(f"Built {len(entries)} follower-mon sprite sheets ({frames_total} frames, "
+          f"{len(blobs)} unique, {len(raw_list)} stored raw) -> {next_offset} bytes (was {raw_total}, "
+          f"saved {raw_total - next_offset} bytes, {100 * (raw_total - next_offset) / raw_total:.1f}%)")
 
 
 def migrate_sources() -> None:

@@ -840,3 +840,5 @@ BTB_SetHealthboxSpriteVisible 080481D4 1
 BTB_DrawMessageBoxFrame 080EB524 0
 #endif
 
+FollowerRequestSpriteFrameImageCopyHook 800766C 3
+

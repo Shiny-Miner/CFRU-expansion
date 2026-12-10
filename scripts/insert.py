@@ -153,6 +153,50 @@ def FunctionWrap(rom: _io.BufferedReader, space: int, hookAt: int, numParams: in
     rom.write(bytes(data))
 
 
+REQUEST_SPRITE_FRAME_IMAGE_COPY = 0x0800766C
+FOLLOWER_TRAMPOLINE_SYMBOL = 'gFollowerRequestTrampoline'
+FOLLOWER_TRAMPOLINE_SIZE = 20
+
+
+def InstallFollowerRequestTrampoline(rom: _io.BufferedReader, table: {str: int}):
+    slot = table.get(FOLLOWER_TRAMPOLINE_SYMBOL)
+    if slot is None:
+        print('Symbol missing:', FOLLOWER_TRAMPOLINE_SYMBOL)
+        return
+    if slot % 4:
+        raise ValueError(FOLLOWER_TRAMPOLINE_SYMBOL + ' must be 4-byte aligned')
+
+    original = REQUEST_SPRITE_FRAME_IMAGE_COPY - 0x08000000
+    rom.seek(original)
+    stolen = rom.read(8)
+    for i in range(0, 8, 2):
+        hw = int.from_bytes(stolen[i:i + 2], 'little')
+        position_dependent = (
+            (hw & 0xF800) == 0x4800
+            or (hw & 0xF800) == 0xA000
+            or (hw & 0xF000) == 0xD000
+            or (hw & 0xF800) == 0xE000
+            or (hw & 0xF000) == 0xF000
+            or ((hw & 0xFC00) == 0x4400 and (hw & 0x78) == 0x78)
+        )
+        if position_dependent:
+            raise ValueError(
+                f'The first 8 bytes of RequestSpriteFrameImageCopy ({stolen.hex()}) contain a '
+                'position-dependent instruction and cannot be relocated into the trampoline. '
+                'Is the source ROM an unmodified BPRE 1.0?')
+
+    target = (0x08000000 + original + 8) | 1
+    trampoline = (stolen
+                  + bytes([0x03, 0xB4])
+                  + bytes([0x01, 0x48])
+                  + bytes([0x01, 0x90])
+                  + bytes([0x01, 0xBD])
+                  + target.to_bytes(4, 'little'))
+    assert len(trampoline) == FOLLOWER_TRAMPOLINE_SIZE
+    rom.seek(slot)
+    rom.write(trampoline)
+
+
 def Repoint(rom: _io.BufferedReader, space: int, repointAt: int, slideFactor=0):
     rom.seek(repointAt)
 
@@ -512,6 +556,8 @@ def main():
                         newNumber = str(hex(newNumber)).split('0x')[1]
                         ReplaceBytes(rom, offset, newNumber) 
 
+
+        InstallFollowerRequestTrampoline(rom, table)
 
         # Read hooks from a file
         if os.path.isfile(HOOKS):
