@@ -527,6 +527,8 @@ def ProcessMusic(midiFile: str) -> str:
         flags[index] = group
         if group.startswith('voicegroup') and group[len('voicegroup'):].isdigit():
             converterFlags[index] = group[len('voicegroup'):]
+        elif not group[:1].isdigit():
+            converterFlags[index] = '0'  # Named voicegroup (e.g. hgss_voicegroup229): the converter only needs a number
         # The converter takes a numeric group; DoMiddleManAssembly replaces
         # its generated reference with the requested symbol or ROM address.
 
@@ -586,7 +588,7 @@ def BuildFollowerMonSprites() -> str:
     return objectFile
 
 
-def GatherFiles(globString: str) -> list:
+def _GatherFilesUnfiltered(globString: str) -> list:
     """Glob recursively and return the files to process (in a stable order)."""
     if globString == '**/*.png' or globString == '**/*.bmp':  # Search the GRAPHICS location
         directory = GRAPHICS
@@ -610,6 +612,39 @@ def GatherFiles(globString: str) -> list:
     else:
         files = [str(f) for f in Path(directory).glob(globString)]
         return [f for f in files if os.path.normpath(os.path.dirname(f)) != BATTLE_TEXTBOX_GRAPHICS]
+
+
+def _ConfigDefines() -> set:
+    """Names defined (uncommented) in src/config.h."""
+    names = set()
+    try:
+        with open(os.path.join(SRC, 'config.h'), 'r') as file:
+            for line in file:
+                match = re.match(r'\s*#define\s+(\w+)', line)
+                if match:
+                    names.add(match.group(1))
+    except OSError:
+        pass
+    return names
+
+
+def _MusicPackEnabled(path: str, defines: set) -> bool:
+    """Files in <audio|assembly>/music_packs/<PACK>/ are only built when MUSIC_EXPANSION and MUSIC_PACK_<PACK> are defined in config.h."""
+    parts = os.path.normpath(path).split(os.sep)
+    if 'music_packs' in parts:
+        index = parts.index('music_packs')
+        if index + 2 < len(parts):
+            return 'MUSIC_EXPANSION' in defines and ('MUSIC_PACK_' + parts[index + 1].upper()) in defines
+    return True
+
+
+def GatherFiles(globString: str) -> list:
+    """Glob recursively and return the files to process (music packs only when enabled in config.h)."""
+    files = _GatherFilesUnfiltered(globString)
+    if globString in ('**/*.s', '**/*.wav', '**/*.mid'):
+        defines = _ConfigDefines()
+        files = [f for f in files if _MusicPackEnabled(f, defines)]
+    return files
 
 
 def RunGlob(globString: str, fn) -> map:

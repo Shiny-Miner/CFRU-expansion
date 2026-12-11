@@ -420,6 +420,12 @@ static const struct DebugMenuOption sDebugMenu_Main[] =
 	{ .text = NULL },
 };
 
+#ifdef MUSIC_EXPANSION
+#define MUSIC_MENU_MAX (MUSIC_EXPANSION_SONGS - 1) //Every song of the music packs can be tested
+#else
+#define MUSIC_MENU_MAX 0x3FF
+#endif
+
 static const struct DebugInputDef sInputDefs[INPUT_COUNT] =
 {
 	[INPUT_FLAG]         = { gDebugMenuText_InFlag,     0,       0x1FFF,             0,       4, DISPLAY_FLAG },
@@ -435,7 +441,7 @@ static const struct DebugInputDef sInputDefs[INPUT_COUNT] =
 	[INPUT_WARP_ID]      = { gDebugMenuText_InWarpId,   0,       31,                 0,       2, DISPLAY_NUMBER },
 	[INPUT_WEATHER]      = { gDebugMenuText_InWeather,  0,       WEATHER_15,         0,       2, DISPLAY_NUMBER },
 	[INPUT_SE]           = { gDebugMenuText_InSfx,      1,       0x1FF,              1,       3, DISPLAY_SOUND },
-	[INPUT_MUSIC]        = { gDebugMenuText_InMusic,    0,       0x3FF,              0x101,   4, DISPLAY_SOUND },
+	[INPUT_MUSIC]        = { gDebugMenuText_InMusic,    0,       MUSIC_MENU_MAX,     0x101,   4, DISPLAY_SOUND },
 	[INPUT_WILD_SPECIES] = { gDebugMenuText_InSpecies,  1,       NUM_SPECIES - 1,    1,       4, DISPLAY_SPECIES },
 	[INPUT_WILD_LEVEL]   = { gDebugMenuText_InLevel,    1,       100,                5,       3, DISPLAY_NUMBER },
 	[INPUT_EDIT_SLOT]    = { gDebugMenuText_InSlot,     1,       PARTY_SIZE,         1,       1, DISPLAY_PARTY_SLOT },

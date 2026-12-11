@@ -23,3 +23,14 @@ gItemEffectTable2 0812504C
 sMovementActionFuncs 08064540
 sMovementTypeCallbacks 0805E95C
 gInitialMovementTypeFacingDirections2 0805E230
+
+##BEGIN MUSIC_EXPANSION (song table + every m4a function that loads it)
+#include "src/config.h"
+#ifdef MUSIC_EXPANSION
+gSongTableExpanded 081DD11C
+gSongTableExpanded 081DD150
+gSongTableExpanded 081DD19C
+gSongTableExpanded 081DD1F0
+gSongTableExpanded 081DD224
+#endif
+##END MUSIC_EXPANSION

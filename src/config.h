@@ -5,6 +5,19 @@
  * \brief Handles all customizable options.
  */
 
+/*===== Music Expansion =====*/
+//Adds new songs WITHOUT replacing any vanilla music: the song table is moved to a bigger one (see docs/MUSIC_EXPANSION.md) We recommend adding only 1, as it alone eats massive 1.5 mb
+#define MUSIC_EXPANSION //Turns the bigger song table on. Needed by every MUSIC_PACK_* below
+#define MUSIC_EXPANSION_SONGS 2048 //Total entries in the new song table (vanilla uses 347). Max song ID = this - 1
+//#define MUSIC_PACK_BW //Black & White songs, IDs 347-602
+#define MUSIC_PACK_HGSS //HeartGold & SoulSilver songs, IDs 603-858
+//#define MUSIC_PACK_DPPT //Diamond, Pearl & Platinum songs, IDs 859-1114
+//#define MUSIC_PACK_RSE //Ruby, Sapphire & Emerald songs (named mus_rse_*), IDs 1115-1370
+//#define MUSIC_PACK_CUSTOM //Your own songs from audio/music_packs/CUSTOM, IDs 1371-1626
+#if (defined(MUSIC_PACK_BW) || defined(MUSIC_PACK_HGSS) || defined(MUSIC_PACK_DPPT) || defined(MUSIC_PACK_RSE) || defined(MUSIC_PACK_CUSTOM)) && !defined(MUSIC_EXPANSION)
+#error "A MUSIC_PACK_* needs MUSIC_EXPANSION enabled"
+#endif
+
 /*===== Debugging Options =====*/
 #define DEBUG_OVERWORLD_MENU //Press R + START in the overworld to open the debug menu
 #define DEBUG_EXPANSION_MENU //Opens the windowed (pokeemerald-expansion style) debug menu instead of the script menu. Needs DEBUG_OVERWORLD_MENU. The old menu stays reachable from it.
