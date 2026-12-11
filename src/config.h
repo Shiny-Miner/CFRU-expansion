@@ -6,7 +6,8 @@
  */
 
 /*===== Music Expansion =====*/
-//Adds new songs WITHOUT replacing any vanilla music: the song table is moved to a bigger one (see docs/MUSIC_EXPANSION.md) We recommend adding only 1, as it alone eats massive 1.5 mb
+//Adds new songs WITHOUT replacing any vanilla music: the song table is moved to a bigger one (see docs/MUSIC_EXPANSION.md) We recommend adding only 1, as it alone eats massive 1.5 mb and DPE inserts at 0x1600000, it may collide
+
 #define MUSIC_EXPANSION //Turns the bigger song table on. Needed by every MUSIC_PACK_* below
 #define MUSIC_EXPANSION_SONGS 2048 //Total entries in the new song table (vanilla uses 347). Max song ID = this - 1
 //#define MUSIC_PACK_BW //Black & White songs, IDs 347-602
