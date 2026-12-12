@@ -9,7 +9,7 @@ Battle UI editor: browse, view and edit EVERY image in graphics/Battle_UI
 * Indexed PNGs (grit art) keep their palette order: you pick palette entries, you can
   recolour an entry, and files are saved back as indexed PNGs.
 * Textbox images are validated with the REAL build rules (same code as battle_textbox.py):
-  bad pixels get a yellow outline, with Snap / Add-to-palette / Auto-fix buttons.
+  bad pixels get a yellow outline, with Snap / Add-to-palette buttons and an Auto-build button that rebuilds Palettes.png from the images.
 * "Replace image..." swaps in a new PNG of the same size. Originals are kept once as *.png.bak.
 * "Build check" runs the real textbox generator on the saved files.
 Needs only Python + tkinter. Must sit next to palette_fixer.py.
@@ -195,9 +195,9 @@ def run_gui():
     irow = ttk.Frame(right); irow.pack(fill="x", pady=2)
     ttk.Button(irow, text="Snap", command=lambda: fix("snap")).pack(side="left")
     ttk.Button(irow, text="Add to palette", command=lambda: fix("add")).pack(side="left", padx=3)
-    ttk.Button(irow, text="Auto (this file)", command=lambda: fix("auto")).pack(side="left")
+    ttk.Button(irow, text="Auto-build palettes", command=lambda: fix("auto")).pack(side="left")
     ttk.Button(right, text="Check ALL textbox images", command=lambda: check_all()).pack(fill="x", pady=2)
-    ttk.Button(right, text="Auto-fix ALL textbox images", command=lambda: fix("autoall")).pack(fill="x")
+    ttk.Button(right, text="Auto-build Palettes.png from images", command=lambda: fix("autoall")).pack(fill="x")
 
     # ---------- helpers ----------
     def dirty_names():
@@ -415,19 +415,23 @@ def run_gui():
     def clear_history():
         S["undo"].clear(); S["redo"].clear()
 
+    def show_fix_result(log):
+        if not log:
+            messagebox.showinfo("Auto-build palettes", "Palettes.png already matches your images. Nothing to change.")
+            return
+        text = "\n".join(log[:40]) + (f"\n... and {len(log) - 40} more" if len(log) > 40 else "")
+        text += "\n\nNot saved yet. Press Save (Ctrl+S) to write the files."
+        failed = any(line.startswith(("UNRESOLVED", "BUILD CHECK")) for line in log)
+        (messagebox.showwarning if failed else messagebox.showinfo)("Auto-build palettes", text)
+
     def fix(mode):
         d = S["doc"]
-        if mode == "autoall":
+        if mode in ("autoall", "auto"):
             log = pr.auto(12)
             clear_history(); redraw()
-            messagebox.showinfo("Auto-fix all", "\n".join(log[:40]) + ("\n..." if len(log) > 40 else "") if log else "Nothing to fix")
+            show_fix_result(log)
             return
         if not d or d.name not in pr.imgs:
-            return
-        if mode == "auto":
-            log = pr.auto(12, {d.name})
-            clear_history(); redraw()
-            messagebox.showinfo("Auto-fix", "\n".join(log) or "Nothing to fix")
             return
         sel = itree.selection()
         if not sel:
