@@ -1758,3 +1758,7 @@ static bool8 PrepareWildMonFromOWE(struct EventObject* owe, bool8* isRoamer)
 }
 
 #endif
+
+#ifndef OW_WILD_ENCOUNTERS
+void RequestOWEBattleFromTalk(void) {} // stub for wild_encounter_ow.s
+#endif
