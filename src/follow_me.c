@@ -1713,9 +1713,11 @@ static void TurnNPCIntoFollower(u8 localId, u8 followerFlags)
 			// do not inherit HAS_RUNNING_FRAMES from setup values such as 0xFD.
 			if (localId == DEFAULT_FOLLOWER_LOCAL_ID)
 				followerFlags = FOLLOWER_FLAG_CAN_BIKE
-							  | FOLLOWER_FLAG_CAN_LEAVE_ROUTE
-							  | FOLLOWER_FLAG_CAN_SURF
-							  | FOLLOWER_FLAG_CAN_WATERFALL; // 0x1E
+							| FOLLOWER_FLAG_CAN_LEAVE_ROUTE
+							| FOLLOWER_FLAG_CAN_SURF
+							| FOLLOWER_FLAG_CAN_WATERFALL
+							| FOLLOWER_FLAG_CAN_DIVE
+							| FOLLOWER_FLAG_CAN_ROCK_CLIMB; // 0x7E
 
 			follower = &gEventObjects[eventObjId];
 			follower->movementType = 0; //Doesn't get to move on its own anymore
